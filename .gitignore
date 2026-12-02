@@ -249,3 +249,7 @@ slurm_logs
 # of it. The CI docs refresh copies the whole output dir, which is how it
 # got committed.
 src/*/_sphinx_html/.doctrees/
+
+# Local upstream checkouts (e.g. LuxTTS). The luxtts backend installs LuxTTS
+# with pip; nothing here is vendored or tracked.
+externals/
