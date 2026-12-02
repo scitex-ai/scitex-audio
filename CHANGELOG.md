@@ -7,6 +7,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-03
+
+0.3.1 was tagged but never reached PyPI. Its release run failed at checkout
+(`no submodule mapping found in .gitmodules for path 'externals/LuxTTS'`) and
+in the SIF jobs (`mkdir: cannot create directory '/data': Permission denied`).
+0.3.2 ships the 0.3.1 changes listed below, plus these fixes.
+
+### Fixed
+- STT: report speech-to-text setup failures instead of hiding them (#52).
+- STT: request native language detection when the language is `None` (#53).
+- Repository: remove the orphan `externals/LuxTTS` gitlink, which had no
+  `.gitmodules` entry. The luxtts backend installs LuxTTS with pip (#55).
+- Release CI: test, build and publish run through the shared
+  `scitex-ai/.github` sif-exec action. Job scratch goes under `RUNNER_TEMP`, and
+  the CI SIF is pinned by path and SHA256 (#56).
+
 ## [0.3.1] - 2026-10-08
 
 Vendored shell completion as drop-in module (contract v1, PR #50):
