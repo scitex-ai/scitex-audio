@@ -16,6 +16,7 @@ from ._commands import (
     register_playback,
     register_speak,
     register_stt,
+    register_system_deps,
 )
 
 
@@ -102,6 +103,7 @@ register_backends(audio)
 register_playback(audio)
 register_stt(audio)
 register_env(audio)
+register_system_deps(audio)
 
 # Register MCP subgroup from separate module
 from ._mcp_cli import mcp
@@ -122,13 +124,12 @@ try:
 except ImportError:
     pass
 
-# §1a: install-shell-completion + print-shell-completion (canonical leaves)
-try:
-    from scitex_dev._cli._completion import attach_shell_completion
+# §1a: install-shell-completion + print-shell-completion (canonical leaves).
+# Vendored drop-in module (``._completion``): stdlib + click only, so shell
+# completion keeps working whether or not scitex-dev is installed.
+from ._completion import attach_shell_completion
 
-    attach_shell_completion(audio, prog_name="scitex-audio")
-except ImportError:
-    pass
+attach_shell_completion(audio, prog_name="scitex-audio")
 
 
 if __name__ == "__main__":
