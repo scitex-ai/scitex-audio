@@ -38,6 +38,7 @@ dependencies = [
     "click>=8.0",
     "numpy",
     "pydub",
+    "scitex-logging",
     "soundfile",
     "scitex_dev",
     "scitex-dev>=0.11.7",
