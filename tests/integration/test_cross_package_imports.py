@@ -45,8 +45,8 @@ CROSS_PACKAGE_IMPORTS = [
     'scitex.cli.introspect',
     'scitex.cli.mcp',
     'scitex_dev',
-    'scitex_dev._cli._completion',
     'scitex_dev.cli',
+    'scitex_dev.system_deps',
     'scitex_logging',
 ]
 # ===== END AUTO-GENERATED =====
