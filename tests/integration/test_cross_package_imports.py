@@ -16,6 +16,8 @@ in its source tree. Two outcomes:
   (which installs every peer) catches cross-package renames.
 """
 
+import importlib
+
 import pytest
 
 # ===== AUTO-GENERATED: cross-package imports =====
@@ -33,7 +35,9 @@ CROSS_PACKAGE_IMPORTS = [
 def test_cross_package_import_module_loads_without_error(module_name):
     """Importing scitex-audio's declared cross-package dependency must succeed."""
     # Arrange
+    root_name = module_name.split(".", 1)[0]
     # Act
-    mod = pytest.importorskip(module_name)
+    pytest.importorskip(root_name)
+    mod = importlib.import_module(module_name)
     # Assert
     assert mod is not None
