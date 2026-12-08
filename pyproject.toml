@@ -36,6 +36,7 @@ dependencies = [
     # The tool schemas rely on MCP v1's inputSchema field.
     "mcp>=1.0,<2",
     "click>=8.0",
+    "numpy",
     "pydub",
     "soundfile",
     "scitex_dev",
