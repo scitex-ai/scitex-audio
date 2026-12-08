@@ -1,9 +1,6 @@
 name: CLA Assistant
 
-# Org-level reusable-workflow caller (scitex-ai/.github; fleet CI
-# unification wave 2). Triggers/permissions preserved verbatim from the
-# prior local file; the job bodies live org-side so they cannot drift
-# per-repo.
+# Use the org CLA workflow revision verified by this repository's CI.
 
 on:
   issue_comment:
@@ -19,5 +16,6 @@ permissions:
 
 jobs:
   call:
-    uses: scitex-ai/.github/.github/workflows/cla.yml@main
-    secrets: inherit
+    uses: scitex-ai/.github/.github/workflows/cla.yml@2249bd6e638110df3b573f8302c78a54b8c7a23e
+    secrets:
+      GH_PERSONAL_ACCESS_TOKEN: ${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}
