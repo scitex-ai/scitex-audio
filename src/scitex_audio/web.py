@@ -1,0 +1,13 @@
+"""Browser recording and waveform assets shipped by scitex-audio."""
+
+from importlib.resources import files
+
+
+ASSETS = frozenset(("waveform-player.js", "pcm-capture.js", "recorder.js"))
+
+
+def browser_asset(name: str) -> bytes:
+    """Read one of the supported JavaScript assets by its public filename."""
+    if name not in ASSETS:
+        raise ValueError("Unknown browser audio asset")
+    return files("scitex_audio").joinpath("web_assets", name).read_bytes()
