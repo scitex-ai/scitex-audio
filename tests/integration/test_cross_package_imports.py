@@ -47,11 +47,14 @@ CROSS_PACKAGE_IMPORTS = [
     'scitex_dev.cli',
     'scitex_dev.system_deps',
     'scitex_logging',
+    'scitex_sdk.app',
     'scitex_sdk.app.api_exec',
     'scitex_sdk.app.api_ops',
     'scitex_sdk.app.api_plugin',
+    'scitex_sdk.app.api_serve',
     'scitex_sdk.app.embed',
     'scitex_sdk.host',
+    'scitex_sdk.ui',
 ]
 # ===== END AUTO-GENERATED =====
 

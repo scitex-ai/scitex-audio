@@ -78,6 +78,7 @@ scitex-audio mcp start                    # Start MCP server (stdio)
 scitex-audio transcribe-audio file.wav    # Speech-to-text via whisper.cpp
 scitex-audio transcribe-audio mtg.mp3 -b faster-whisper --speakers 4 --out out/
 scitex-audio diarize-audio mtg.mp3 --speakers 4   # who spoke when
+scitex-audio gui open --working-dir ~/meetings     # Audio App in the browser
 scitex-audio skills list                  # List skill pages
 ```
 

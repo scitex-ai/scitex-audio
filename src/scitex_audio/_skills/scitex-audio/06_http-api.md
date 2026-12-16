@@ -58,6 +58,22 @@ label style and engine. It shows each job's state and progress, polling every
 2 s, and links the txt/srt/json files when the job is done. Uploading needs
 write access to the project and a CSRF token.
 
+## Standalone (no Hub)
+
+```bash
+scitex-audio gui open --working-dir ~/meetings      # starts the server if needed, opens the browser
+scitex-audio gui serve --port 31302 --working-dir ~/meetings   # foreground
+scitex-audio gui status --json
+scitex-audio gui stop -y
+```
+
+Every subfolder of the working directory is a project, so `~/meetings/seri/rec.mp3`
+belongs to project `seri`. The same page is served at `/`, and the same
+operations at `/api/v1/audio/`, for the local user.
+
+- **Port:** fixed at 31302 and never moved to a free port. 31293 is the relay.
+- **Bind address:** binds to 127.0.0.1. The server performs no authentication of its own.
+
 ## Jobs
 
 - **Storage:** jobs are kept in `<project>/.scitex/audio/transcriptions/<id>/`: `status.json`, the uploaded input, and `transcript.{txt,srt,json}`. Every file has mode 0600. Job ids are validated, and upload filenames are never used as paths.

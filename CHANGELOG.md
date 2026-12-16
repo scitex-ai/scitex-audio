@@ -35,6 +35,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   - Both use `TranscriptionJobs`: a background worker, an on-disk
     `status.json`, and files with mode 0600 under
     `<project>/.scitex/audio/transcriptions/`.
+- `scitex-audio gui serve|open|status|stop` runs the standalone Audio App through
+  `scitex_sdk.app.embed.run_standalone`. It uses the fixed port 31302, and each
+  subfolder of the working directory is a project. The same page is served at
+  `/`, and `/api/v1/audio/` is served for the local user.
 - `progress=` callbacks on `transcribe_audio`, `diarize` and
   `transcribe_and_diarize`.
 - Extras: `[stt]` (faster-whisper), `[diarize]` (sherpa-onnx), `[server]`

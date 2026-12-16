@@ -220,7 +220,8 @@ In a SciTeX host such as the Hub, `pip install 'scitex-audio[server]'` adds two 
 - **Audio App** (`/apps/audio/`): upload a recording, watch progress, download txt/srt/json.
 - **Web API** (`/api/v1/audio/transcriptions/...`, also available as hosted MCP): `submit` answers 202 with a job; poll `get`.
 
-See `scitex-audio skills get 06_http-api`.
+Without a Hub, `scitex-audio gui open --working-dir ~/meetings` serves the same app
+locally on port 31302. See `scitex-audio skills get 06_http-api`.
 
 See `scitex-audio skills get 16_transcription-and-speakers`.
 
