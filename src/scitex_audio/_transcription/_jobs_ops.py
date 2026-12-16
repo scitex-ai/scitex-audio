@@ -92,6 +92,10 @@ class JobOpsMixin:
         save_transcript(apply_speaker_names(raw, names) if names else raw, job_dir,
                         stem="transcript")  # fmt: skip
 
+    def labelled_transcript(self, job_id: str) -> Transcript:
+        """The finished transcript with machine labels (人A ...), before naming."""
+        return self._raw(job_id)
+
     def _raw(self, job_id: str) -> Transcript:
         p = self._job_dir(job_id) / "raw.json"
         if not p.is_file():

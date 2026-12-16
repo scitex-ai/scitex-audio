@@ -52,6 +52,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   - **Speaker names:** names are saved with each job.
   - **Minutes:** Markdown or Word (`[docx]` extra).
   - **Notifications:** completion webhooks (public URLs only over REST; redirects are not followed) and a `notify=` callback.
+- Audio App UI:
+  - drag-and-drop upload of several files, live progress, and Resume for interrupted or failed jobs;
+  - a transcript view with one colour per speaker (theme tokens), click-to-play timestamps (ranged audio streaming) and highlighting of the line being played;
+  - inline speaker naming with suggestions;
+  - a download menu for Word / Markdown minutes and txt / srt / json.
+  It passes `scitex-sdk ui lint`.
 - `progress=` callbacks on `transcribe_audio`, `diarize` and
   `transcribe_and_diarize`.
 - Extras: `[stt]` (faster-whisper), `[diarize]` (sherpa-onnx), `[server]`

@@ -57,7 +57,7 @@ def _project(request, write: bool = False):
 def _options(post) -> dict:
     """Form fields -> TranscriptionJobs options (validated)."""
     opts: dict = {}
-    if post.get("language"):
+    if post.get("language") and post["language"] != "auto":
         opts["language"] = post["language"]
     backend = post.get("backend") or "faster-whisper"
     if backend not in _BACKENDS:
@@ -75,6 +75,8 @@ def _options(post) -> dict:
         opts["top_k"] = int(post["top_k"])
     if post.get("labels"):
         opts["labels"] = post["labels"]
+    if post.get("title"):
+        opts["title"] = post["title"][:200]
     return opts
 
 
@@ -106,7 +108,9 @@ def create_transcription(request):
         return _problem(400, "attach an audio file as 'file'")
     jobs = project_jobs(project)
     try:
-        job_id = jobs.submit(upload=upload, filename=upload.name, **_options(request.POST))
+        opts = _options(request.POST)
+        opts.setdefault("title", upload.name[:200])  # display name; never used as a path
+        job_id = jobs.submit(upload=upload, filename=upload.name, **opts)
     except ValueError as err:
         return _problem(400, str(err))
     return JsonResponse(jobs.status(job_id), status=202)

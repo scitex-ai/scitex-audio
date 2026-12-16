@@ -53,10 +53,38 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 ## Audio App
 
-The page lets you upload a recording and set the language, speaker count,
-label style and engine. It shows each job's state and progress, polling every
-2 s, and links the txt/srt/json files when the job is done. Uploading needs
-write access to the project and a CSRF token.
+- **Upload:** drop one or more recordings onto the page, or click to choose
+  files. Options: language (detect automatically by default), number of
+  speakers, label style and engine.
+- **Progress:** each job shows its state, stage and a progress bar, polled
+  every 2 s. Interrupted or failed jobs get a **Resume** button.
+- **Transcript view** (**Open**):
+  - an audio player (with HTTP Range support, so seeking works on long files);
+  - one colour per speaker;
+  - click a timestamp to play from there; the line being played is highlighted;
+  - `?` after a name marks a low-confidence label.
+- **Rename speakers inline:** type a name next to 人A and press Enter.
+  Names are saved with the recording in the project, used by every download,
+  and suggested for later recordings.
+- **Download menu:** Minutes (Word / Markdown), transcript (txt), subtitles
+  (srt), data (json).
+
+The page's own endpoints, relative to the app mount, all take
+`?project=owner/slug`:
+
+| Path | Purpose |
+|---|---|
+| `transcriptions/` (POST, multipart `file`) | upload and queue |
+| `transcriptions/{id}/` | status (polled) |
+| `transcriptions/{id}/transcript` | labelled segments, speakers, saved names |
+| `transcriptions/{id}/audio` | the recording (Range requests) |
+| `transcriptions/{id}/speakers` (POST JSON `{"names": {...}}`) | save names |
+| `transcriptions/{id}/result.{txt,srt,json}` | transcript files |
+| `transcriptions/{id}/minutes.{md,docx}` | minutes |
+| `transcriptions/{id}/resume` (POST) | resume |
+
+Uploads, renames and resumes need write access to the project and a CSRF
+token.
 
 ## Standalone (no Hub)
 

@@ -35,7 +35,7 @@ def test_index_renders_for_a_project(setup):
     # Act
     r = client.get(f"/?project={root.name}")
     # Assert
-    assert (r.status_code, b"Transcribe" in r.content) == (200, True)
+    assert (r.status_code, b"Drop recordings" in r.content) == (200, True)
 
 
 def test_index_closes_the_unused_shell_panes(setup):
