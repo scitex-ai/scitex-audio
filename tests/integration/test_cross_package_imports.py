@@ -55,6 +55,7 @@ CROSS_PACKAGE_IMPORTS = [
     'scitex_sdk.app.embed',
     'scitex_sdk.host',
     'scitex_sdk.ui',
+    'scitex_sdk.ui.branding',
 ]
 # ===== END AUTO-GENERATED =====
 

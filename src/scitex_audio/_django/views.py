@@ -15,6 +15,7 @@ try:
     from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
     from django.views.decorators.http import require_POST, require_safe
     from scitex_sdk.host import AccessError, CapabilityUnavailable, project_access
+    from scitex_sdk.ui.branding import shell_context
 except ImportError as exc:  # PS-233: [server] extra
     raise ImportError(
         "scitex_audio._django needs Django and scitex-sdk. "
@@ -32,6 +33,11 @@ _MEDIA = {
     "json": "application/json",
 }
 _BACKENDS = ("faster-whisper", "whisper.cpp")
+
+# The Audio App fills only the module pane; the shell's AI / files / viewer
+# panes stay closed (as in scitex-stats). Left visible, the standalone shell
+# renders the AI pane without its hub styling.
+SHELL_PANES = {"ai": "unused", "files": "unused", "viewer": "unused"}
 
 
 def _problem(status: int, message: str) -> JsonResponse:
@@ -80,6 +86,7 @@ def index(request):
     if error:
         return error
     return render(request, "scitex_audio/index.html", {
+        **shell_context("Audio", panes=SHELL_PANES),
         "project": project,
         "jobs": project_jobs(project).list_jobs(),
         "formats": FORMATS,

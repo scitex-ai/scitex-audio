@@ -38,6 +38,15 @@ def test_index_renders_for_a_project(setup):
     assert (r.status_code, b"Transcribe" in r.content) == (200, True)
 
 
+def test_index_closes_the_unused_shell_panes(setup):
+    # Arrange
+    client, root = setup
+    # Act
+    r = client.get(f"/?project={root.name}")
+    # Assert
+    assert r.content.decode().count("ws-pane-unused") == 3
+
+
 def test_unknown_project_is_refused(setup):
     # Arrange
     client, _ = setup
