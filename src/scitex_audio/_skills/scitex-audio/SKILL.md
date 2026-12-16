@@ -48,7 +48,7 @@ rule and empirical verification table.
 * Core: [01_installation](01_installation.md), [02_quick-start](02_quick-start.md), [03_python-api](03_python-api.md), [04_cli-reference](04_cli-reference.md), [06_http-api](06_http-api.md)
 * Workflows: [10_common-workflows](10_common-workflows.md), [11_cli-commands](11_cli-commands.md), [12_mcp-tools-for-ai-agents](12_mcp-tools-for-ai-agents.md)
 * Backends: [14_available-backends](14_available-backends.md), [15_smart-routing](15_smart-routing.md)
-* Speech-to-text: [16_transcription-and-speakers](16_transcription-and-speakers.md) — meeting transcription, loop guard, speaker labels
+* Speech-to-text: [16_transcription-and-speakers](16_transcription-and-speakers.md) — meeting transcription, loop guard, speaker labels; [17_transcription-jobs](17_transcription-jobs.md) — batch, resume, speaker names, minutes, webhooks
 
 ## MCP Tools
 
@@ -64,6 +64,9 @@ rule and empirical verification table.
 | `audio_transcribe` | Speech-to-text via whisper.cpp (any audio format) |
 | `audio_transcribe_and_diarize` | Transcript + speaker labels (人A(0.82): …), loop guard, txt/srt/json |
 | `audio_diarize` | Speaker turns only (who spoke when), top-k posteriors |
+| `audio_submit_transcription` / `audio_get_transcription` / `audio_list_transcriptions` | Background jobs for files or folders; progress; transcript or minutes |
+| `audio_rename_speakers` / `audio_export_transcription` / `audio_save_minutes` | Name speakers; md / docx minutes; txt / srt / json |
+| `audio_resume_transcription` / `audio_delete_transcription` | Resume after an interruption; delete |
 | `audio_available_models` | Show installed whisper models + CLI status |
 | `audio_skills_list` / `audio_skills_get` | Introspect bundled skill pages |
 

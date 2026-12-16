@@ -39,6 +39,19 @@ versions follow [Semantic Versioning](https://semver.org/).
   `scitex_sdk.app.embed.run_standalone`. It uses the fixed port 31302, and each
   subfolder of the working directory is a project. The same page is served at
   `/`, and `/api/v1/audio/` is served for the local user.
+- Managed transcription jobs with the same operations in Python
+  (`submit_transcription`, `get_transcription`, `list_transcriptions`,
+  `rename_speakers`, `export_transcription`, `resume_transcription`,
+  `delete_transcription`), the CLI (`scitex-audio transcription
+  submit|list|show|rename-speakers|export|resume|delete`), MCP
+  (`audio_*_transcription`, `audio_rename_speakers`, `audio_save_minutes`) and
+  REST (`update` for speaker names, `export`, `resume`, and `import` for a
+  folder).
+  - **Folders:** `transcribe_folder` and `transcribe-audio DIR` skip finished files.
+  - **Resume:** segments are checkpointed while a job decodes; a job whose process died becomes `interrupted` and can be resumed after its last saved segment.
+  - **Speaker names:** names are saved with each job.
+  - **Minutes:** Markdown or Word (`[docx]` extra).
+  - **Notifications:** completion webhooks (public URLs only over REST; redirects are not followed) and a `notify=` callback.
 - `progress=` callbacks on `transcribe_audio`, `diarize` and
   `transcribe_and_diarize`.
 - Extras: `[stt]` (faster-whisper), `[diarize]` (sherpa-onnx), `[server]`

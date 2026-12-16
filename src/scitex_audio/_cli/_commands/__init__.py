@@ -14,6 +14,7 @@ from ._playback import register as register_playback
 from ._speak import register as register_speak
 from ._stt import register as register_stt
 from ._system_deps import register as register_system_deps
+from ._transcription import register as register_transcription
 
 __all__ = [
     "register_backends",
@@ -24,6 +25,7 @@ __all__ = [
     "register_speak",
     "register_stt",
     "register_system_deps",
+    "register_transcription",
 ]
 
 # EOF

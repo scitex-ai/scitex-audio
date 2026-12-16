@@ -110,13 +110,24 @@ from ._transcription import (
     Transcript,
     TranscriptionJobs,
     TranscriptQualityError,
+    apply_speaker_names,
+    delete_transcription,
     diarize,
     ensure_diarization_models,
+    export_transcription,
+    format_minutes,
     format_transcript,
+    get_transcription,
+    list_transcriptions,
     merge_diarization,
+    rename_speakers,
+    resume_transcription,
+    save_minutes,
     save_transcript,
+    submit_transcription,
     transcribe_and_diarize,
     transcribe_audio,
+    transcribe_folder,
 )
 from ._tts import TTS
 
@@ -159,6 +170,18 @@ __all__ = [
     "Diarization",
     "TranscriptQualityError",
     "TranscriptionJobs",
+    "transcribe_folder",
+    "apply_speaker_names",
+    "format_minutes",
+    "save_minutes",
+    # Managed jobs (same operations as REST / CLI `transcription` / MCP)
+    "submit_transcription",
+    "get_transcription",
+    "list_transcriptions",
+    "rename_speakers",
+    "export_transcription",
+    "resume_transcription",
+    "delete_transcription",
 ]
 
 FALLBACK_ORDER = ["elevenlabs", "luxtts", "gtts", "pyttsx3"]

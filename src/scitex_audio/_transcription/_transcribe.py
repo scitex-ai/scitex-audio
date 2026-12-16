@@ -88,19 +88,24 @@ def _run_faster_whisper(
     vad: bool,
     decode_options: dict[str, Any],
     progress: Optional[Callable[[float], None]] = None,
+    offset: float = 0.0,
+    on_segment: Optional[Callable[[Segment], None]] = None,
 ) -> tuple[list[Segment], Optional[str]]:
     opts = {**FASTER_WHISPER_OPTIONS, **decode_options}
     if not vad:
         opts.pop("vad_parameters", None)
-    seg_iter, info = model.transcribe(
-        samples, language=language, vad_filter=vad, **opts
-    )
     duration = samples.size / SAMPLE_RATE
+    clip = samples[int(offset * SAMPLE_RATE):] if offset > 0 else samples
+    seg_iter, info = model.transcribe(clip, language=language, vad_filter=vad, **opts)
     segments = []
     for s in seg_iter:  # faster-whisper decodes lazily, segment by segment
-        segments.append(Segment(start=float(s.start), end=float(s.end), text=s.text.strip()))
+        seg = Segment(start=float(s.start) + offset, end=float(s.end) + offset,
+                      text=s.text.strip())  # fmt: skip
+        segments.append(seg)
+        if on_segment:
+            on_segment(seg)
         if progress and duration > 0:
-            progress(min(1.0, float(s.end) / duration))
+            progress(min(1.0, seg.end / duration))
     return segments, getattr(info, "language", language)
 
 
@@ -148,6 +153,8 @@ def transcribe_audio(
     decode_options: Optional[dict[str, Any]] = None,
     quality_thresholds: Optional[dict[str, float]] = None,
     progress: Optional[Callable[[float], None]] = None,
+    on_segment: Optional[Callable[[Segment], None]] = None,
+    resume_segments: Optional[Sequence[Segment]] = None,
 ) -> Transcript:
     """Transcribe speech locally and score the result for hallucination loops.
 
@@ -182,6 +189,14 @@ def transcribe_audio(
     progress : callable, optional
         Called with the fraction of audio transcribed (0..1) as segments
         are decoded (faster-whisper only).
+    on_segment : callable, optional
+        Called with every newly decoded :class:`Segment` (faster-whisper
+        only). Write segments as they arrive to checkpoint a long job.
+    resume_segments : sequence of Segment, optional
+        Segments already decoded by an interrupted run. Decoding restarts at
+        the end of the last one, and they are kept at the front of the
+        result (faster-whisper only). Pass ``language`` too, so the
+        resumed part uses the same language.
 
     Returns
     -------
@@ -204,19 +219,28 @@ def transcribe_audio(
             model_obj = model
             meta.update(model=type(model).__name__)
         opts = dict(decode_options or {})
-        segments, lang = _run_faster_whisper(
-            samples, model_obj, language, vad, opts, progress
+        done = list(resume_segments or [])
+        offset = done[-1].end if done else 0.0
+        new, lang = _run_faster_whisper(
+            samples, model_obj, language, vad, opts, progress, offset, on_segment
         )
+        segments = done + new
         meta.update(vad=vad, decode_options={**FASTER_WHISPER_OPTIONS, **opts})
+        if done:
+            meta.update(resumed_at=round(offset, 3), resumed_segments=len(done))
     else:
         if not isinstance(model, str):
             raise TypeError("the whisper.cpp backend takes a GGML model name")
+        if resume_segments:
+            raise ValueError("resume is supported by the faster-whisper backend only")
         name = model
         segments, lang = _run_whisper_cpp(audio, language, name, timeout)
         duration = load_audio(audio).size / SAMPLE_RATE
         meta.update(model=name, timeout=timeout)
 
     meta["wall_seconds"] = round(time.time() - t0, 1)
+    if language is None and lang:
+        meta["language_detected"] = lang
     tr = Transcript(
         segments=segments,
         language=lang,

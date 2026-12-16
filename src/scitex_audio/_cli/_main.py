@@ -19,6 +19,7 @@ from ._commands import (
     register_speak,
     register_stt,
     register_system_deps,
+    register_transcription,
 )
 
 
@@ -106,6 +107,7 @@ register_playback(audio)
 register_stt(audio)
 register_diarize(audio)
 register_gui(audio)
+register_transcription(audio)
 register_env(audio)
 register_system_deps(audio)
 

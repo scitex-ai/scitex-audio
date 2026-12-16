@@ -81,8 +81,8 @@ def test_upload_filename_never_becomes_a_path(done):
     # Act
     names = sorted(p.name for p in (jobs.output_dir / job_id).iterdir())
     # Assert
-    assert names == ["input.wav", "status.json", "transcript.json", "transcript.srt",
-                     "transcript.txt"]  # fmt: skip
+    assert names == ["input.wav", "raw.json", "status.json", "transcript.json",
+                     "transcript.srt", "transcript.txt"]  # fmt: skip
 
 
 def test_traversal_style_upload_name_keeps_files_in_job_dir(tmp_path):

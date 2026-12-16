@@ -96,11 +96,13 @@ OPERATIONS = (
             ApiField("low_confidence", "number", False, "Flag segments whose top-1 posterior is below this"),
             ApiField("on_loop", "string", False, "Hallucination-loop policy",
                      enum=("raise", "warn", "ignore")),
+            ApiField("title", "string", False, "Title used for the minutes"),
+            ApiField("webhook", "string", False, "Public http(s) URL that receives the final status"),
         ),  # fmt: skip
         response=ApiSchema("Job", (
             ApiField("id", "string", True, "Transcription job id"),
-            ApiField("state", "string", True, "queued, running, done or failed",
-                     enum=("queued", "running", "done", "failed")),
+            ApiField("state", "string", True, "queued, running, done, failed or interrupted",
+                     enum=("queued", "running", "done", "failed", "interrupted")),
             ApiField("progress", "number", True, "Completed fraction, 0..1"),
         )),
         item=False,
@@ -117,8 +119,8 @@ OPERATIONS = (
             "report, speakers). With format=txt|srt|json, also the transcript."
         ),
         params=(
-            ApiField("format", "string", False, "Include the transcript in this format",
-                     enum=("txt", "srt", "json")),
+            ApiField("format", "string", False, "Include the transcript (or md minutes)",
+                     enum=("txt", "srt", "json", "md")),
         ),  # fmt: skip
         project_scoped=True,
     ),
@@ -138,6 +140,72 @@ OPERATIONS = (
         "scitex_audio._rest:delete_transcription",
         summary="Delete a finished transcription job and its files.",
         project_scoped=True,
+    ),
+    ApiOperation(
+        "audio",
+        "transcriptions",
+        "update",
+        "scitex_audio._rest:update_transcription",
+        summary=(
+            "Name the speakers of a finished job after listening, e.g. "
+            '{"人A": "渡辺"}. Saved with the job in the project; transcripts and '
+            "minutes use the names. An empty name removes a mapping."
+        ),
+        params=(ApiField("speaker_names", "object", True, "Mapping from speaker label to name"),),
+        project_scoped=True,
+    ),
+    ApiOperation(
+        "audio",
+        "transcriptions",
+        "export",
+        "scitex_audio._rest:export_transcription",
+        summary=(
+            "A finished job as minutes (md, docx) or a transcript (txt, srt, json). "
+            "Text formats come back in content; docx in content_base64."
+        ),
+        params=(
+            ApiField("format", "string", True, "Output format",
+                     enum=("md", "docx", "txt", "srt", "json")),
+            ApiField("title", "string", False, "Minutes title"),
+        ),  # fmt: skip
+        item=True,
+        read_only=True,
+        project_scoped=True,
+    ),
+    ApiOperation(
+        "audio",
+        "transcriptions",
+        "resume",
+        "scitex_audio._rest:resume_transcription",
+        summary=(
+            "Resume an interrupted or failed job: decoding continues after the last "
+            "saved segment, then speakers are labelled again."
+        ),
+        item=True,
+        project_scoped=True,
+        compute_cost="heavy",
+    ),
+    ApiOperation(
+        "audio",
+        "transcriptions",
+        "import",
+        "scitex_audio._rest:import_transcriptions",
+        summary=(
+            "Queue one transcription job per audio file in a project folder "
+            "(batch). Takes the same options as submit; returns the queued jobs."
+        ),
+        params=(
+            ApiField("folder", "string", True, "Project-relative folder"),
+            ApiField("recursive", "boolean", False, "Include subfolders"),
+            ApiField("language", "string", False, "Language code; omit to detect"),
+            ApiField("num_speakers", "integer", False, "Known number of speakers"),
+            ApiField("diarize", "boolean", False, "Label speakers"),
+            ApiField("labels", "string", False, "Speaker label style"),
+            ApiField("webhook", "string", False, "Public http(s) URL notified per job"),
+        ),  # fmt: skip
+        item=False,
+        project_scoped=True,
+        compute_cost="heavy",
     ),
 )
 
@@ -209,9 +277,12 @@ def get_transcription(call) -> dict:
         fmt = call.params.get("format")
         if fmt:
             status["format"] = fmt
-            status["result"] = (
-                jobs.result(call.id, fmt) if status.get("formats") else None
-            )
+            if not status.get("formats"):
+                status["result"] = None
+            elif fmt == "md":
+                status["result"] = jobs.minutes(call.id, "md").decode("utf-8")
+            else:
+                status["result"] = jobs.result(call.id, fmt)
     except JobNotFound as error:
         raise ApiProblem(404, "api.not_found", "transcription not found") from error
     return status
@@ -236,6 +307,86 @@ def delete_transcription(call) -> None:
     except RuntimeError as error:
         raise ApiProblem(409, "api.conflict", str(error)) from error
     return None
+
+
+def _writable(call) -> None:
+    if not getattr(call.project, "can_write", False):
+        raise ApiProblem(403, "api.forbidden", "write access to the project is required")
+
+
+def update_transcription(call) -> dict:
+    """Save speaker names for a finished job."""
+    _writable(call)
+    names = call.params.get("speaker_names")
+    if not isinstance(names, dict):
+        raise ApiProblem(400, "api.invalid_parameter", "speaker_names must be an object")
+    jobs = project_jobs(call.project)
+    try:
+        jobs.rename_speakers(call.id, names)
+        return _job_view(call.project, jobs.status(call.id))
+    except JobNotFound as error:
+        raise ApiProblem(404, "api.not_found", "transcription not found") from error
+    except FileNotFoundError as error:
+        raise ApiProblem(409, "api.conflict", "the transcription has not finished") from error
+    except ValueError as error:
+        raise ApiProblem(400, "api.invalid_parameter", str(error)) from error
+
+
+def export_transcription(call) -> dict:
+    """Minutes (md/docx) or a transcript format of a finished job."""
+    import base64
+
+    jobs = project_jobs(call.project)
+    fmt = call.params["format"]
+    try:
+        if fmt in ("md", "docx"):
+            data = jobs.minutes(call.id, fmt, title=call.params.get("title"))
+        else:
+            data = jobs.result(call.id, fmt).encode("utf-8")
+    except JobNotFound as error:
+        raise ApiProblem(404, "api.not_found", "transcription not found") from error
+    except FileNotFoundError as error:
+        raise ApiProblem(409, "api.conflict", "the transcription has not finished") from error
+    except ImportError as error:
+        raise ApiProblem(503, "api.unavailable", str(error)) from error
+    if fmt == "docx":
+        return {"id": call.id, "format": fmt,
+                "content_base64": base64.b64encode(data).decode("ascii")}  # fmt: skip
+    return {"id": call.id, "format": fmt, "content": data.decode("utf-8")}
+
+
+def resume_transcription(call) -> dict:
+    """Re-queue an interrupted or failed job; returns its (queued) status."""
+    _writable(call)
+    jobs = project_jobs(call.project)
+    try:
+        jobs.resume(call.id)
+    except JobNotFound as error:
+        raise ApiProblem(404, "api.not_found", "transcription not found") from error
+    except RuntimeError as error:
+        raise ApiProblem(409, "api.conflict", str(error)) from error
+    except (FileNotFoundError, PermissionError) as error:
+        raise ApiProblem(409, "api.conflict", str(error)) from error
+    return _job_view(call.project, jobs.status(call.id))
+
+
+def import_transcriptions(call) -> dict:
+    """Queue every audio file of a project folder."""
+    _writable(call)
+    params = dict(call.params)
+    params.pop("project", None)
+    folder = call.project.path(params.pop("folder"))
+    recursive = bool(params.pop("recursive", False))
+    if params.pop("diarize", False) or params.get("num_speakers"):
+        params["speakers"] = True
+    jobs = project_jobs(call.project)
+    try:
+        ids = jobs.submit_folder(folder, recursive=recursive, **params)
+    except (NotADirectoryError, FileNotFoundError) as error:
+        raise ApiProblem(404, "api.not_found", str(error)) from error
+    except (ValueError, PermissionError) as error:
+        raise ApiProblem(400, "api.invalid_parameter", str(error)) from error
+    return {"jobs": [_job_view(call.project, jobs.status(i)) for i in ids]}
 
 
 # EOF

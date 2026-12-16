@@ -78,6 +78,10 @@ stt = [
 diarize = [
     "sherpa-onnx>=1.12",
 ]
+# Word (.docx) meeting minutes.
+docx = [
+    "python-docx>=1.1",
+]
 # Audio App (_django, scitex.apps) and Web API (_rest, scitex.apis), served
 # by a SciTeX host such as the Hub.
 server = [
@@ -90,6 +94,7 @@ dev = [
     "faster-whisper>=1.1",
     "django>=4.2",
     "openapi-spec-validator",
+    "python-docx>=1.1",
     "scitex-sdk[gui]>=0.5.26",
     "sherpa-onnx>=1.12",
     "huggingface-hub",
@@ -116,6 +121,7 @@ all = [
     "scitex-audio[stt]",
     "scitex-audio[diarize]",
     "scitex-audio[server]",
+    "scitex-audio[docx]",
 ]
 
 [project.scripts]

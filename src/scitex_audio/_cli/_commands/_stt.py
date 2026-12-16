@@ -81,9 +81,44 @@ def _quality_line(tr) -> str:
     return line
 
 
+def _run_folder(folder, out_dir, language, backend, model, device, num_speakers, diarize,
+                labels, top_k, low_confidence, minute_fmts, on_loop, timeout, as_json):  # fmt: skip
+    """Batch mode of transcribe-audio; returns the exit code."""
+    import json as json_mod
+
+    from scitex_audio import transcribe_folder
+
+    if not out_dir:
+        click.secho("Error: a folder needs --out", fg="red", err=True)
+        return 2
+    topts = {"backend": backend, "on_loop": {"fail": "raise"}.get(on_loop, on_loop),
+             "model": model or ("tiny" if backend == "whisper.cpp" else "large-v3-turbo")}
+    if backend == "faster-whisper":
+        topts["device"] = device
+    else:
+        topts["timeout"] = timeout
+    lang = None if language in ("auto", "") else language
+
+    def on_file(path, result):
+        ok = not isinstance(result, Exception)
+        _note(as_json, f"{'done' if ok else 'FAILED'}  {path.name}")
+
+    report = transcribe_folder(
+        folder, out_dir, minutes=minute_fmts, on_file=on_file, num_speakers=num_speakers,
+        language=lang, speakers=bool(num_speakers or diarize), labels=labels, top_k=top_k,
+        low_confidence=low_confidence, transcribe_options=topts,
+    )  # fmt: skip
+    if as_json:
+        click.echo(json_mod.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        _note(as_json, f"done={len(report['done'])} skipped={len(report['skipped'])} "
+                       f"failed={len(report['failed'])}")  # fmt: skip
+    return EXIT_LOOP if report["failed"] else 0
+
+
 def register(group):
     @group.command("transcribe-audio")
-    @click.argument("audio_path", type=click.Path(exists=True, dir_okay=False))
+    @click.argument("audio_path", type=click.Path(exists=True))
     @click.option("--language", "-l", default="ja", show_default=True,
                   help="Language code; 'auto' to detect.")
     @click.option("--backend", "-b", type=click.Choice(_BACKENDS), default="whisper.cpp",
@@ -95,6 +130,8 @@ def register(group):
     @_speaker_options
     @click.option("--out", "-o", "out_dir", type=click.Path(file_okay=False), default=None,
                   help="Write <stem>.txt/.srt/.json (mode 0600) into this directory.")
+    @click.option("--minutes", "minutes", default="",
+                  help="Also write minutes with --out: md, docx or md,docx.")
     @click.option("--on-loop", type=click.Choice(["fail", "warn", "ignore"]), default="fail",
                   show_default=True, help="Hallucination-loop guard: exit 3, warn, or ignore.")
     @click.option("--timeout", type=float, default=None,
@@ -102,7 +139,8 @@ def register(group):
     @click.option("--json", "as_json", is_flag=True,
                   help="Output as structured JSON (Result envelope).")
     def transcribe(audio_path, language, backend, model, device, num_speakers, diarize,
-                   labels, top_k, low_confidence, out_dir, on_loop, timeout, as_json):  # fmt: skip
+                   labels, top_k, low_confidence, out_dir, minutes, on_loop, timeout,
+                   as_json):  # fmt: skip
         """
         Transcribe a local file; optionally label speakers.
 
@@ -125,7 +163,23 @@ def register(group):
           scitex-audio transcribe-audio recording.wav -l en -m base --json
           scitex-audio transcribe-audio meeting.mp3 -b faster-whisper --speakers 4 --out out/
           scitex-audio transcribe-audio talk.m4a -b faster-whisper -l auto --diarize --labels en
+          scitex-audio transcribe-audio recordings/ -b faster-whisper -s 4 -o out/ --minutes md
+
+        \b
+        A folder transcribes every recording in it into --out; files whose
+        <stem>.json already exists are skipped, so re-running continues a batch.
         """
+        from pathlib import Path as _Path
+
+        minute_fmts = [m for m in minutes.split(",") if m]
+        bad = set(minute_fmts) - {"md", "docx"}
+        if bad or (minute_fmts and not out_dir):
+            click.secho("Error: --minutes takes md and/or docx and needs --out", fg="red", err=True)
+            sys.exit(2)
+        if _Path(audio_path).is_dir():
+            sys.exit(_run_folder(audio_path, out_dir, language, backend, model, device,
+                                 num_speakers, diarize, labels, top_k, low_confidence,
+                                 minute_fmts, on_loop, timeout, as_json))  # fmt: skip
         lang = None if language in ("auto", "") else language
         speakers = bool(num_speakers or diarize)
         if backend == "whisper.cpp" and not (speakers or out_dir):
@@ -174,7 +228,12 @@ def register(group):
         if out_dir:
             from pathlib import Path
 
+            from scitex_audio import save_minutes
+
             written = save_transcript(tr, out_dir, stem=Path(audio_path).stem)
+            for fmt in minute_fmts:
+                written[fmt] = save_minutes(tr, Path(out_dir) / f"{Path(audio_path).stem}.{fmt}",
+                                            title=Path(audio_path).stem)  # fmt: skip
             for p in written.values():
                 _note(as_json, f"wrote {p}")
         _note(as_json, _quality_line(tr))

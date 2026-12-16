@@ -32,23 +32,22 @@ import time
 import uuid
 from concurrent.futures import Executor, ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, BinaryIO, Iterable, Optional, Union
+from typing import Any, BinaryIO, Callable, Iterable, Optional, Union
 
 from .._state_paths import audio_runtime_dir
+from ._jobs_ops import AUDIO_SUFFIXES, OWNER, JobOpsMixin, read_partial, write_private
 from ._models import Transcript
 from ._quality import TranscriptQualityError
-from ._writers import FORMATS, save_transcript
+from ._webhook import post_webhook, validate_webhook_url
+from ._writers import FORMATS
 
 __all__ = ["TranscriptionJobs", "JobNotFound", "transcription_output_dir"]
 
 _JOB_ID = re.compile(r"^[0-9a-f]{32}$")
-_AUDIO_SUFFIXES = {
-    ".wav", ".mp3", ".m4a", ".mp4", ".aac", ".flac", ".ogg", ".oga", ".opus",
-    ".webm", ".wma", ".mov", ".mkv",
-}  # fmt: skip
+_AUDIO_SUFFIXES = AUDIO_SUFFIXES
 _OPTION_KEYS = {
     "language", "backend", "model", "num_speakers", "speakers", "labels",
-    "top_k", "low_confidence", "on_loop", "device",
+    "top_k", "low_confidence", "on_loop", "device", "webhook", "title",
 }  # fmt: skip
 DEFAULT_MAX_UPLOAD_BYTES = 2 * 1024**3
 
@@ -63,15 +62,7 @@ def transcription_output_dir() -> Path:
     return Path(env).expanduser() if env else audio_runtime_dir() / "transcriptions"
 
 
-def _write_private(path: Path, data: Union[str, bytes]) -> None:
-    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(data.encode("utf-8") if isinstance(data, str) else data)
-    os.replace(tmp, path)
-
-
-class TranscriptionJobs:
+class TranscriptionJobs(JobOpsMixin):
     """Submit, poll and fetch transcription(+speaker) jobs.
 
     Parameters
@@ -93,6 +84,13 @@ class TranscriptionJobs:
     executor : concurrent.futures.Executor, optional
         Shared worker pool (e.g. one GPU queue for every project's jobs);
         default: a private pool of ``max_workers`` threads.
+    notify : callable, optional
+        Called with the final status of every job (done or failed). Use it
+        to hook in e-mail, chat or desktop notifications.
+    allow_private_webhooks : bool
+        Allow a job's ``webhook`` URL to point to loopback or private
+        addresses. This is off by default so that a web caller cannot use
+        the server to reach internal hosts.
     """
 
     def __init__(
@@ -104,6 +102,8 @@ class TranscriptionJobs:
         transcribe_options: Optional[dict[str, Any]] = None,
         diarize_options: Optional[dict[str, Any]] = None,
         executor: Optional[Executor] = None,
+        notify: Optional[Callable[[dict], None]] = None,
+        allow_private_webhooks: bool = False,
     ):
         self.output_dir = Path(output_dir or transcription_output_dir()).resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -117,6 +117,9 @@ class TranscriptionJobs:
             max_workers=max_workers, thread_name_prefix="stx-stt"
         )
         self._lock = threading.Lock()
+        self.notify = notify
+        self.allow_private_webhooks = allow_private_webhooks
+        self._recover_interrupted()
 
     # ------------------------------------------------------------ paths
     def _job_dir(self, job_id: str) -> Path:
@@ -143,7 +146,7 @@ class TranscriptionJobs:
             status_path = job_dir / "status.json"
             st = json.loads(status_path.read_text("utf-8")) if status_path.exists() else {}
             st.update(fields, updated=time.time())
-            _write_private(status_path, json.dumps(st, ensure_ascii=False, indent=1))
+            write_private(status_path, json.dumps(st, ensure_ascii=False, indent=1))
             return st
 
     def status(self, job_id: str) -> dict[str, Any]:
@@ -173,7 +176,8 @@ class TranscriptionJobs:
         (server-side file inside ``input_roots``). ``options`` are
         ``language``, ``backend``, ``model``, ``num_speakers``,
         ``speakers`` (bool), ``labels``, ``top_k``, ``low_confidence``,
-        ``on_loop``, ``device``.
+        ``on_loop``, ``device``, ``title`` (used for minutes) and ``webhook``
+        (an http(s) URL that receives the final status as JSON).
         """
         unknown = set(options) - _OPTION_KEYS
         if unknown:
@@ -181,6 +185,8 @@ class TranscriptionJobs:
         if (upload is None) == (path is None):
             raise ValueError("give exactly one of an upload or a server-side path")
         source = self._allowed_input(path) if path is not None else None
+        if options.get("webhook"):
+            validate_webhook_url(options["webhook"], self.allow_private_webhooks)
 
         job_id = uuid.uuid4().hex
         job_dir = self.output_dir / job_id
@@ -192,7 +198,8 @@ class TranscriptionJobs:
                 self._store_upload(upload, source)
             self._update(job_dir, id=job_id, state="queued", stage="queued", progress=0.0,
                          created=time.time(), options=options, error=None,
-                         formats=[])  # fmt: skip
+                         formats=[], source=source.name, owner=OWNER,
+                         source_path=str(source) if path is not None else None)  # fmt: skip
         except Exception:
             shutil.rmtree(job_dir, ignore_errors=True)
             raise
@@ -212,10 +219,12 @@ class TranscriptionJobs:
             raise ValueError("empty upload")
 
     # -------------------------------------------------------------- run
-    def _run(self, job_id: str, job_dir: Path, source: Path, options: dict) -> None:
+    def _run(self, job_id: str, job_dir: Path, source: Path, options: dict,
+             resume: bool = False) -> None:  # fmt: skip
         from . import transcribe_and_diarize
 
-        self._update(job_dir, state="running", stage="decoding", started=time.time())
+        self._update(job_dir, state="running", stage="decoding", started=time.time(),
+                     owner=OWNER, error=None)  # fmt: skip
         last = [0.0]
 
         def progress(stage: str, frac: float) -> None:
@@ -226,10 +235,29 @@ class TranscriptionJobs:
                 self._update(job_dir, stage=stage, progress=round(min(overall, 1.0), 3))
 
         opts = dict(options)
+        webhook = opts.pop("webhook", None)
+        opts.pop("title", None)
         topts = dict(self.transcribe_options)
         for k in ("backend", "model", "on_loop", "device"):
             if k in opts:
                 topts[k] = opts.pop(k)
+        partial = job_dir / "partial.jsonl"
+        if resume:
+            topts["resume_segments"] = read_partial(partial)
+        else:
+            partial.unlink(missing_ok=True)
+        fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        checkpoint = os.fdopen(fd, "a", encoding="utf-8")
+
+        def on_segment(seg) -> None:  # checkpoint for resume
+            row = {"start": seg.start, "end": seg.end, "text": seg.text}
+            checkpoint.write(json.dumps(row, ensure_ascii=False) + "\n")
+            checkpoint.flush()
+
+        if topts.get("backend", "faster-whisper") == "faster-whisper":
+            topts["on_segment"] = on_segment
+        else:
+            topts.pop("resume_segments", None)
         speakers = bool(opts.pop("speakers", False) or opts.get("num_speakers"))
         state, error, tr = "done", None, None
         try:
@@ -241,15 +269,37 @@ class TranscriptionJobs:
             state, error, tr = "failed", str(e), e.transcript
         except Exception as e:  # reported through status, never raised in the worker
             state, error = "failed", f"{type(e).__name__}: {e}"
+        finally:
+            checkpoint.close()
         summary: dict[str, Any] = {}
         if tr is not None:
-            save_transcript(tr, job_dir, stem="transcript")
+            write_private(job_dir / "raw.json",
+                          json.dumps(tr.to_dict(), ensure_ascii=False, indent=1))  # fmt: skip
+            self._render(job_dir, tr)
+            partial.unlink(missing_ok=True)
             summary = {"quality": tr.quality, "duration": tr.duration,
                        "language": tr.language,
                        "speakers": tr.meta.get("diarization", {}).get("speakers")}  # fmt: skip
-        self._update(job_dir, state=state, stage=state, error=error,
-                     progress=1.0 if state == "done" else last[0], finished=time.time(),
-                     formats=list(FORMATS) if tr is not None else [], **summary)  # fmt: skip
+        fields = dict(state=state, stage=state, error=error,
+                      progress=1.0 if state == "done" else last[0], finished=time.time(),
+                      formats=list(FORMATS) if tr is not None else [], **summary)  # fmt: skip
+        current = json.loads((job_dir / "status.json").read_text("utf-8"))
+        notes = self._announce({**current, **fields}, webhook)
+        # One write, so a poller never sees "done" before the notifications.
+        self._update(job_dir, **fields, **({"notifications": notes} if notes else {}))
+
+    def _announce(self, final: dict, webhook: Optional[str]) -> dict:
+        """Call ``notify`` and the job's webhook; return their outcome."""
+        notes = {}
+        if self.notify is not None:
+            try:
+                self.notify(final)
+                notes["notify"] = "ok"
+            except Exception as e:  # a broken notifier must not lose the job
+                notes["notify"] = f"failed: {type(e).__name__}: {e}"
+        if webhook:
+            notes["webhook"] = post_webhook(webhook, final, self.allow_private_webhooks)
+        return notes
 
     # ----------------------------------------------------------- result
     def result_path(self, job_id: str, fmt: str = "json") -> Path:
