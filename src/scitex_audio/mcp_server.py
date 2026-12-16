@@ -312,6 +312,11 @@ if FASTMCP_AVAILABLE:
 
     register_stt_tools(mcp)
 
+    # Transcription jobs (submit / status / rename / minutes / resume)
+    from ._mcp.transcription_handlers import register_transcription_tools
+
+    register_transcription_tools(mcp)
+
     # §5 — skills introspection tools (per audit-mcp-tools convention)
     @mcp.tool()
     def audio_skills_list() -> str:
