@@ -23,7 +23,7 @@ Nothing is uploaded: audio is decoded locally and models run locally
 from __future__ import annotations
 
 import time
-from typing import Any, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
 import numpy as np
 
@@ -87,6 +87,7 @@ def _run_faster_whisper(
     language: Optional[str],
     vad: bool,
     decode_options: dict[str, Any],
+    progress: Optional[Callable[[float], None]] = None,
 ) -> tuple[list[Segment], Optional[str]]:
     opts = {**FASTER_WHISPER_OPTIONS, **decode_options}
     if not vad:
@@ -94,10 +95,12 @@ def _run_faster_whisper(
     seg_iter, info = model.transcribe(
         samples, language=language, vad_filter=vad, **opts
     )
-    segments = [
-        Segment(start=float(s.start), end=float(s.end), text=s.text.strip())
-        for s in seg_iter
-    ]
+    duration = samples.size / SAMPLE_RATE
+    segments = []
+    for s in seg_iter:  # faster-whisper decodes lazily, segment by segment
+        segments.append(Segment(start=float(s.start), end=float(s.end), text=s.text.strip()))
+        if progress and duration > 0:
+            progress(min(1.0, float(s.end) / duration))
     return segments, getattr(info, "language", language)
 
 
@@ -144,6 +147,7 @@ def transcribe_audio(
     timeout: Optional[float] = None,
     decode_options: Optional[dict[str, Any]] = None,
     quality_thresholds: Optional[dict[str, float]] = None,
+    progress: Optional[Callable[[float], None]] = None,
 ) -> Transcript:
     """Transcribe speech locally and score the result for hallucination loops.
 
@@ -175,6 +179,9 @@ def transcribe_audio(
         Overrides for :data:`FASTER_WHISPER_OPTIONS`.
     quality_thresholds : dict, optional
         Overrides for :data:`LOOP_THRESHOLDS`.
+    progress : callable, optional
+        Called with the fraction of audio transcribed (0..1) as segments
+        are decoded (faster-whisper only).
 
     Returns
     -------
@@ -197,7 +204,9 @@ def transcribe_audio(
             model_obj = model
             meta.update(model=type(model).__name__)
         opts = dict(decode_options or {})
-        segments, lang = _run_faster_whisper(samples, model_obj, language, vad, opts)
+        segments, lang = _run_faster_whisper(
+            samples, model_obj, language, vad, opts, progress
+        )
         meta.update(vad=vad, decode_options={**FASTER_WHISPER_OPTIONS, **opts})
     else:
         if not isinstance(model, str):

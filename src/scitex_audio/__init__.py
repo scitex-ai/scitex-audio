@@ -108,6 +108,7 @@ from ._transcription import (
     Segment,
     SpeakerTurn,
     Transcript,
+    TranscriptionJobs,
     TranscriptQualityError,
     diarize,
     ensure_diarization_models,
@@ -157,6 +158,7 @@ __all__ = [
     "SpeakerTurn",
     "Diarization",
     "TranscriptQualityError",
+    "TranscriptionJobs",
 ]
 
 FALLBACK_ORDER = ["elevenlabs", "luxtts", "gtts", "pyttsx3"]

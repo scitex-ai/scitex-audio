@@ -9,6 +9,12 @@ from pathlib import Path
 import click
 
 
+def _note(as_json: bool, message: str, **style) -> None:
+    """Human-facing stderr line; silent under --json (stdout stays pure JSON)."""
+    if not as_json:
+        click.secho(message, err=True, **style)
+
+
 def register(group):
     @group.command("diarize-audio")
     @click.argument("audio_path", type=click.Path(exists=True, dir_okay=False))
@@ -68,22 +74,22 @@ def register(group):
         except Exception as e:
             if as_json:
                 click.echo(json.dumps({"success": False, "error": str(e)}, indent=2))
-            click.secho(f"Error: {e}", fg="red", err=True)
+            _note(as_json, f"Error: {e}", fg="red")
             sys.exit(1)
 
         s = d.summary
-        click.echo(
+        _note(
+            as_json,
             f"speakers={s.get('num_speakers_found')} turns={s.get('n_turns')} "
             f"low_confidence={s.get('n_low_confidence')}/{s.get('n_units')} "
             f"talk={s.get('speaker_talk_seconds')} wall={s.get('wall_seconds')}s",
-            err=True,
         )
         stem = Path(audio_path).stem
         merged = merge_diarization(tr, d) if tr else None
         if out_dir:
             if merged:
                 for p in save_transcript(merged, out_dir, stem=stem).values():
-                    click.echo(f"wrote {p}", err=True)
+                    _note(as_json, f"wrote {p}")
             else:
                 out = Path(out_dir)
                 out.mkdir(parents=True, exist_ok=True)
@@ -91,7 +97,7 @@ def register(group):
                 fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
                 with os.fdopen(fd, "w", encoding="utf-8") as f:
                     json.dump(d.to_dict(), f, ensure_ascii=False, indent=1)
-                click.echo(f"wrote {p}", err=True)
+                _note(as_json, f"wrote {p}")
         if as_json:
             payload = merged.to_dict() if merged else d.to_dict()
             click.echo(json.dumps({"success": True, **payload}, ensure_ascii=False, indent=2))

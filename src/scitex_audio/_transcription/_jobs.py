@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+# File: scitex-audio/src/scitex_audio/_transcription/_jobs.py
+
+"""Background transcription jobs with on-disk status, for HTTP and other hosts.
+
+A long recording takes minutes, so web requests must not run it inline.
+:class:`TranscriptionJobs` runs :func:`transcribe_and_diarize` on a worker
+thread and keeps everything for a job inside one directory::
+
+    <output_dir>/<job_id>/
+        status.json         state, stage, progress, error, quality summary
+        input<.ext>         uploaded audio (only for uploads)
+        transcript.txt/.srt/.json
+
+Every file is created with mode 0600 and every path is derived from a
+validated 32-hex job id under ``output_dir`` — client-supplied names never
+become paths. A server-side ``path`` input is accepted only if it resolves
+inside one of ``input_roots`` (none by default).
+
+Status lives in ``status.json``, so any process sharing ``output_dir`` can
+answer status / result requests.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any, BinaryIO, Iterable, Optional, Union
+
+from .._state_paths import audio_runtime_dir
+from ._models import Transcript
+from ._quality import TranscriptQualityError
+from ._writers import FORMATS, save_transcript
+
+__all__ = ["TranscriptionJobs", "JobNotFound", "transcription_output_dir"]
+
+_JOB_ID = re.compile(r"^[0-9a-f]{32}$")
+_AUDIO_SUFFIXES = {
+    ".wav", ".mp3", ".m4a", ".mp4", ".aac", ".flac", ".ogg", ".oga", ".opus",
+    ".webm", ".wma", ".mov", ".mkv",
+}  # fmt: skip
+_OPTION_KEYS = {
+    "language", "backend", "model", "num_speakers", "speakers", "labels",
+    "top_k", "low_confidence", "on_loop", "device",
+}  # fmt: skip
+DEFAULT_MAX_UPLOAD_BYTES = 2 * 1024**3
+
+
+class JobNotFound(KeyError):
+    """No job with that id exists under the output directory."""
+
+
+def transcription_output_dir() -> Path:
+    """``$SCITEX_AUDIO_TRANSCRIPTION_DIR`` or ``~/.scitex/audio/runtime/transcriptions``."""
+    env = os.environ.get("SCITEX_AUDIO_TRANSCRIPTION_DIR")
+    return Path(env).expanduser() if env else audio_runtime_dir() / "transcriptions"
+
+
+def _write_private(path: Path, data: Union[str, bytes]) -> None:
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data.encode("utf-8") if isinstance(data, str) else data)
+    os.replace(tmp, path)
+
+
+class TranscriptionJobs:
+    """Submit, poll and fetch transcription(+speaker) jobs.
+
+    Parameters
+    ----------
+    output_dir : str or Path, optional
+        Root for all job directories (default
+        :func:`transcription_output_dir`). Created with mode 0700.
+    max_workers : int
+        Concurrent jobs (default 1: one GPU / CPU-heavy job at a time;
+        later submissions queue).
+    input_roots : iterable of path
+        Directories from which server-side ``path`` inputs are allowed.
+        Empty (default) disables path inputs entirely.
+    max_upload_bytes : int
+        Upload size limit (default 2 GiB).
+    transcribe_options, diarize_options : dict, optional
+        Defaults forwarded to :func:`transcribe_and_diarize`
+        (e.g. ``{"model": "large-v3-turbo", "device": "cuda"}``).
+    """
+
+    def __init__(
+        self,
+        output_dir: Optional[Union[str, Path]] = None,
+        max_workers: int = 1,
+        input_roots: Iterable[Union[str, Path]] = (),
+        max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES,
+        transcribe_options: Optional[dict[str, Any]] = None,
+        diarize_options: Optional[dict[str, Any]] = None,
+    ):
+        self.output_dir = Path(output_dir or transcription_output_dir()).resolve()
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.output_dir, 0o700)
+        self.input_roots = [Path(r).resolve() for r in input_roots]
+        self.max_upload_bytes = max_upload_bytes
+        self.transcribe_options = dict(transcribe_options or {})
+        self.diarize_options = dict(diarize_options or {})
+        self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="stx-stt")
+        self._lock = threading.Lock()
+
+    # ------------------------------------------------------------ paths
+    def _job_dir(self, job_id: str) -> Path:
+        if not isinstance(job_id, str) or not _JOB_ID.match(job_id):
+            raise JobNotFound(job_id)
+        d = self.output_dir / job_id
+        if not (d / "status.json").is_file():
+            raise JobNotFound(job_id)
+        return d
+
+    def _allowed_input(self, path: Union[str, Path]) -> Path:
+        p = Path(path).resolve()
+        if not any(p == r or r in p.parents for r in self.input_roots):
+            raise PermissionError(
+                "server-side paths are only accepted inside the configured input roots"
+            )
+        if not p.is_file():
+            raise FileNotFoundError(f"audio file not found: {p}")
+        return p
+
+    # ----------------------------------------------------------- status
+    def _update(self, job_dir: Path, **fields: Any) -> dict[str, Any]:
+        with self._lock:
+            status_path = job_dir / "status.json"
+            st = json.loads(status_path.read_text("utf-8")) if status_path.exists() else {}
+            st.update(fields, updated=time.time())
+            _write_private(status_path, json.dumps(st, ensure_ascii=False, indent=1))
+            return st
+
+    def status(self, job_id: str) -> dict[str, Any]:
+        """Return the job's status dict (state, stage, progress, ...)."""
+        return json.loads((self._job_dir(job_id) / "status.json").read_text("utf-8"))
+
+    def list_jobs(self) -> list[dict[str, Any]]:
+        """Status of every job under ``output_dir``, newest first."""
+        out = []
+        for d in self.output_dir.iterdir():
+            if _JOB_ID.match(d.name) and (d / "status.json").is_file():
+                out.append(json.loads((d / "status.json").read_text("utf-8")))
+        return sorted(out, key=lambda s: s.get("created", 0), reverse=True)
+
+    # ----------------------------------------------------------- submit
+    def submit(
+        self,
+        upload: Optional[BinaryIO] = None,
+        filename: Optional[str] = None,
+        path: Optional[Union[str, Path]] = None,
+        **options: Any,
+    ) -> str:
+        """Queue a job and return its id immediately.
+
+        Give either ``upload`` (a binary stream, e.g. an HTTP upload; its
+        ``filename`` only contributes a known audio suffix) or ``path``
+        (server-side file inside ``input_roots``). ``options`` are
+        ``language``, ``backend``, ``model``, ``num_speakers``,
+        ``speakers`` (bool), ``labels``, ``top_k``, ``low_confidence``,
+        ``on_loop``, ``device``.
+        """
+        unknown = set(options) - _OPTION_KEYS
+        if unknown:
+            raise ValueError(f"unknown option(s): {sorted(unknown)}")
+        if (upload is None) == (path is None):
+            raise ValueError("give exactly one of an upload or a server-side path")
+        source = self._allowed_input(path) if path is not None else None
+
+        job_id = uuid.uuid4().hex
+        job_dir = self.output_dir / job_id
+        job_dir.mkdir(mode=0o700)
+        try:
+            if upload is not None:
+                suffix = Path(filename or "").suffix.lower()
+                source = job_dir / ("input" + (suffix if suffix in _AUDIO_SUFFIXES else ""))
+                self._store_upload(upload, source)
+            self._update(job_dir, id=job_id, state="queued", stage="queued", progress=0.0,
+                         created=time.time(), options=options, error=None,
+                         formats=[])  # fmt: skip
+        except Exception:
+            shutil.rmtree(job_dir, ignore_errors=True)
+            raise
+        self._pool.submit(self._run, job_id, job_dir, source, options)
+        return job_id
+
+    def _store_upload(self, upload: BinaryIO, dest: Path) -> None:
+        fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        written = 0
+        with os.fdopen(fd, "wb") as f:
+            while chunk := upload.read(1 << 20):
+                written += len(chunk)
+                if written > self.max_upload_bytes:
+                    raise ValueError(f"upload exceeds {self.max_upload_bytes} bytes")
+                f.write(chunk)
+        if written == 0:
+            raise ValueError("empty upload")
+
+    # -------------------------------------------------------------- run
+    def _run(self, job_id: str, job_dir: Path, source: Path, options: dict) -> None:
+        from . import transcribe_and_diarize
+
+        self._update(job_dir, state="running", stage="decoding", started=time.time())
+        last = [0.0]
+
+        def progress(stage: str, frac: float) -> None:
+            # transcription 0-60 %, speaker labelling 60-100 %
+            overall = 0.6 * frac if stage == "transcribing" else 0.6 + 0.4 * frac
+            if overall - last[0] >= 0.01 or frac >= 1.0:
+                last[0] = overall
+                self._update(job_dir, stage=stage, progress=round(min(overall, 1.0), 3))
+
+        opts = dict(options)
+        topts = dict(self.transcribe_options)
+        for k in ("backend", "model", "on_loop", "device"):
+            if k in opts:
+                topts[k] = opts.pop(k)
+        speakers = bool(opts.pop("speakers", False) or opts.get("num_speakers"))
+        state, error, tr = "done", None, None
+        try:
+            tr = transcribe_and_diarize(
+                str(source), speakers=speakers, transcribe_options=topts,
+                diarize_options=self.diarize_options, progress=progress, **opts,
+            )  # fmt: skip
+        except TranscriptQualityError as e:
+            state, error, tr = "failed", str(e), e.transcript
+        except Exception as e:  # reported through status, never raised in the worker
+            state, error = "failed", f"{type(e).__name__}: {e}"
+        summary: dict[str, Any] = {}
+        if tr is not None:
+            save_transcript(tr, job_dir, stem="transcript")
+            summary = {"quality": tr.quality, "duration": tr.duration,
+                       "language": tr.language,
+                       "speakers": tr.meta.get("diarization", {}).get("speakers")}  # fmt: skip
+        self._update(job_dir, state=state, stage=state, error=error,
+                     progress=1.0 if state == "done" else last[0], finished=time.time(),
+                     formats=list(FORMATS) if tr is not None else [], **summary)  # fmt: skip
+
+    # ----------------------------------------------------------- result
+    def result_path(self, job_id: str, fmt: str = "json") -> Path:
+        """Path of a finished job's ``txt`` / ``srt`` / ``json`` output.
+
+        Raises JobNotFound, ValueError (bad format) or FileNotFoundError
+        (job has no output yet).
+        """
+        if fmt not in FORMATS:
+            raise ValueError(f"format must be one of {FORMATS}")
+        p = self._job_dir(job_id) / f"transcript.{fmt}"
+        if not p.is_file():
+            raise FileNotFoundError(f"job {job_id} has no {fmt} output yet")
+        return p
+
+    def result(self, job_id: str, fmt: str = "json") -> str:
+        """Text of a finished job's output in ``fmt``."""
+        return self.result_path(job_id, fmt).read_text("utf-8")
+
+    def transcript(self, job_id: str) -> Transcript:
+        """Finished job's output as a :class:`Transcript`."""
+        return Transcript.from_dict(json.loads(self.result(job_id, "json")))
+
+    def delete(self, job_id: str) -> None:
+        """Remove a job directory (refused while the job is queued/running)."""
+        d = self._job_dir(job_id)
+        if self.status(job_id).get("state") in ("queued", "running"):
+            raise RuntimeError("job is still active")
+        shutil.rmtree(d)
+
+    def wait(self, job_id: str, timeout: float = 60.0, poll: float = 0.05) -> dict:
+        """Block until the job leaves queued/running (for scripts and tests)."""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            st = self.status(job_id)
+            if st.get("state") not in ("queued", "running"):
+                return st
+            time.sleep(poll)
+        raise TimeoutError(f"job {job_id} still running after {timeout}s")
+
+    def shutdown(self, wait: bool = True) -> None:
+        self._pool.shutdown(wait=wait)
+
+
+# EOF

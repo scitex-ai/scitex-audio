@@ -119,10 +119,15 @@ Measured on the sherpa-onnx 4-speaker test clip (57 s, CPU): with
 | Variable | Purpose |
 |----------|---------|
 | `SCITEX_AUDIO_STT_TIMEOUT` | whisper-cli time limit in seconds (default 120, `0` = none) |
+| `SCITEX_AUDIO_TRANSCRIPTION_DIR` | directory for HTTP / `TranscriptionJobs` job files (default `~/.scitex/audio/runtime/transcriptions/`) |
 | `SCITEX_AUDIO_DIARIZATION_MODEL_DIR` | where the diarization ONNX models are stored (default `~/.scitex/audio/runtime/models/diarization/`) |
 
 For hosts without network access, copy the two model files into that
 directory. `ensure_diarization_models(download=False)` gives the URLs.
+
+## HTTP API
+
+Background jobs over HTTP. See [06_http-api](06_http-api.md).
 
 ## MCP
 

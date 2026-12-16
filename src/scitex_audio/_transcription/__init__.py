@@ -15,10 +15,11 @@ Public surface (re-exported from :mod:`scitex_audio`):
 
 from __future__ import annotations
 
-from typing import Any, Optional, Sequence, Union
+from typing import Any, Callable, Optional, Sequence, Union
 
 from ._audio import load_audio
 from ._diarize import diarize, speaker_labels
+from ._jobs import JobNotFound, TranscriptionJobs
 from ._merge import merge_diarization
 from ._models import Diarization, Segment, SpeakerTurn, Transcript
 from ._quality import TranscriptQualityError, assess_quality
@@ -43,6 +44,8 @@ __all__ = [
     "SpeakerTurn",
     "Diarization",
     "TranscriptQualityError",
+    "TranscriptionJobs",
+    "JobNotFound",
 ]
 
 
@@ -56,17 +59,23 @@ def transcribe_and_diarize(
     low_confidence: float = 0.6,
     transcribe_options: Optional[dict[str, Any]] = None,
     diarize_options: Optional[dict[str, Any]] = None,
+    progress: Optional[Callable[[str, float], None]] = None,
 ) -> Transcript:
     """Transcribe ``audio`` and, if ``speakers``, label every segment.
 
     The audio is decoded once and shared by both steps. Extra keyword
     arguments go to :func:`transcribe_audio` via ``transcribe_options`` and
-    to :func:`diarize` via ``diarize_options``.
+    to :func:`diarize` via ``diarize_options``. ``progress(stage, fraction)``
+    is called with stage ``"transcribing"`` / ``"diarizing"`` and the
+    fraction (0..1) of that stage completed.
     """
     topts = dict(transcribe_options or {})
     samples = load_audio(audio)
     # whisper-cli reads files itself; faster-whisper reuses the decoded array
     src = audio if topts.get("backend") == "whisper.cpp" else samples
+    if progress:
+        progress("transcribing", 0.0)
+        topts.setdefault("progress", lambda f: progress("transcribing", f))
     tr = transcribe_audio(src, language=language, **topts)
     if not isinstance(audio, type(samples)):
         tr.meta["audio_path"] = str(audio)
@@ -79,6 +88,7 @@ def transcribe_and_diarize(
         top_k=top_k,
         labels=labels,
         low_confidence=low_confidence,
+        progress=(lambda f: progress("diarizing", f)) if progress else None,
         **(diarize_options or {}),
     )
     return merge_diarization(tr, d)

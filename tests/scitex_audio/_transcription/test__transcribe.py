@@ -148,3 +148,13 @@ def test_load_audio_rejects_stereo_arrays():
     # Assert
     with pytest.raises(ValueError):
         load_audio(np.zeros((2, 100), dtype=np.float32))
+
+
+def test_progress_reaches_one_as_segments_decode():
+    # Arrange: 5 segments x 2 s over 10 s of audio
+    model = RecordingWhisper(TEXTS[:5])
+    seen = []
+    # Act
+    transcribe_audio(SILENCE, model=model, progress=seen.append)
+    # Assert
+    assert seen == [0.2, 0.4, 0.6, 0.8, 1.0]

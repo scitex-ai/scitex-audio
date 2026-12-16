@@ -25,7 +25,7 @@ import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 
@@ -170,9 +170,15 @@ class SherpaOnnxEngine:
         )
 
     def diarize(
-        self, samples: np.ndarray, num_speakers: Optional[int] = None
+        self,
+        samples: np.ndarray,
+        num_speakers: Optional[int] = None,
+        progress: Optional[Callable[[float], None]] = None,
     ) -> list[tuple[float, float, int]]:
-        """Return hard turns ``(start, end, cluster_id)`` sorted by start."""
+        """Return hard turns ``(start, end, cluster_id)`` sorted by start.
+
+        ``progress`` receives the fraction of segmentation chunks processed.
+        """
         so = self._so
         cfg = so.OfflineSpeakerDiarizationConfig(
             segmentation=so.OfflineSpeakerSegmentationModelConfig(
@@ -194,7 +200,16 @@ class SherpaOnnxEngine:
         if not cfg.validate():
             raise RuntimeError(f"invalid sherpa-onnx diarization config: {cfg}")
         sd = so.OfflineSpeakerDiarization(cfg)
-        result = sd.process(np.ascontiguousarray(samples, dtype=np.float32))
+        samples = np.ascontiguousarray(samples, dtype=np.float32)
+        if progress is None:
+            result = sd.process(samples)
+        else:
+
+            def _cb(done: int, total: int) -> int:
+                progress(done / max(total, 1))
+                return 0  # non-zero would abort
+
+            result = sd.process(samples, callback=_cb)
         return [
             (float(r.start), float(r.end), int(r.speaker))
             for r in result.sort_by_start_time()

@@ -5,6 +5,12 @@ import sys
 
 import click
 
+
+def _note(as_json: bool, message: str, **style) -> None:
+    """Human-facing stderr line; silent under --json (stdout stays pure JSON)."""
+    if not as_json:
+        click.secho(message, err=True, **style)
+
 EXIT_LOOP = 3  # transcript failed the hallucination-loop guard
 
 _BACKENDS = ("whisper.cpp", "faster-whisper")
@@ -47,11 +53,12 @@ def _run_legacy(audio_path, language, model, timeout, as_json, on_loop):
         sys.exit(1)
     q = result.get("quality") or {}
     if q.get("status") not in (None, "ok") and on_loop != "ignore":
-        click.secho(
+        _note(
+            as_json,
             f"quality={q['status']} segments={q['n_segments']} "
             f"unique_ratio={q['unique_ratio']}: {'; '.join(q['issues'])}",
-            fg="yellow", err=True,
-        )  # fmt: skip
+            fg="yellow",
+        )
         if q["status"] == "loop" and on_loop == "fail":
             sys.exit(EXIT_LOOP)
 
@@ -127,7 +134,7 @@ def register(group):
             except SystemExit:
                 raise
             except Exception as e:
-                click.secho(f"Error: {e}", fg="red", err=True)
+                _note(as_json, f"Error: {e}", fg="red")
                 sys.exit(1)
             return
 
@@ -155,13 +162,13 @@ def register(group):
             )  # fmt: skip
         except TranscriptQualityError as e:
             tr, exit_code = e.transcript, EXIT_LOOP
-            click.secho(f"Error: {e}", fg="red", err=True)
+            _note(as_json, f"Error: {e}", fg="red")
         except Exception as e:
             if as_json:
                 import json as json_mod
 
                 click.echo(json_mod.dumps({"success": False, "error": str(e)}, indent=2))
-            click.secho(f"Error: {e}", fg="red", err=True)
+            _note(as_json, f"Error: {e}", fg="red")
             sys.exit(1)
 
         if out_dir:
@@ -169,8 +176,8 @@ def register(group):
 
             written = save_transcript(tr, out_dir, stem=Path(audio_path).stem)
             for p in written.values():
-                click.echo(f"wrote {p}", err=True)
-        click.echo(_quality_line(tr), err=True)
+                _note(as_json, f"wrote {p}")
+        _note(as_json, _quality_line(tr))
         if as_json:
             import json as json_mod
 

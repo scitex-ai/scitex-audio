@@ -78,10 +78,19 @@ stt = [
 diarize = [
     "sherpa-onnx>=1.12",
 ]
+# HTTP API for background transcription jobs (scitex_audio.web).
+web = [
+    "fastapi>=0.110",
+    "python-multipart>=0.0.9",
+    "uvicorn>=0.29",
+]
 dev = [
     "elevenlabs",
     "fastmcp>=2.0",
     "faster-whisper>=1.1",
+    "fastapi>=0.110",
+    "httpx",
+    "python-multipart>=0.0.9",
     "sherpa-onnx>=1.12",
     "huggingface-hub",
     "pytest-asyncio",
@@ -106,6 +115,7 @@ all = [
     "scitex-audio[pyttsx3]",
     "scitex-audio[stt]",
     "scitex-audio[diarize]",
+    "scitex-audio[web]",
 ]
 
 [project.scripts]

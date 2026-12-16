@@ -89,6 +89,11 @@ ENV_REGISTRY: List[EnvVar] = [
         "120",
     ),
     EnvVar(
+        "SCITEX_AUDIO_TRANSCRIPTION_DIR",
+        "Job directory for the transcription HTTP API",
+        "stt",
+    ),
+    EnvVar(
         "SCITEX_AUDIO_DIARIZATION_MODEL_DIR",
         "Directory holding the sherpa-onnx diarization models",
         "stt",

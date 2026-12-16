@@ -12,12 +12,12 @@ interfaces:
   cli: 1
   mcp: 3
   skills: 2
-  http: 0
+  http: 1
 ---
 
 # scitex-audio
 
-> **Interfaces:** Python ⭐⭐ · CLI ⭐ · MCP ⭐⭐⭐ (primary) · Skills ⭐⭐ · Hook — · HTTP —
+> **Interfaces:** Python ⭐⭐ · CLI ⭐ · MCP ⭐⭐⭐ (primary) · Skills ⭐⭐ · Hook — · HTTP ⭐
 
 Text-to-speech with multiple backends and smart local/relay routing.
 
@@ -45,7 +45,7 @@ rule and empirical verification table.
 
 ## Sub-skills
 
-* Core: [01_installation](01_installation.md), [02_quick-start](02_quick-start.md), [03_python-api](03_python-api.md), [04_cli-reference](04_cli-reference.md)
+* Core: [01_installation](01_installation.md), [02_quick-start](02_quick-start.md), [03_python-api](03_python-api.md), [04_cli-reference](04_cli-reference.md), [06_http-api](06_http-api.md)
 * Workflows: [10_common-workflows](10_common-workflows.md), [11_cli-commands](11_cli-commands.md), [12_mcp-tools-for-ai-agents](12_mcp-tools-for-ai-agents.md)
 * Backends: [14_available-backends](14_available-backends.md), [15_smart-routing](15_smart-routing.md)
 * Speech-to-text: [16_transcription-and-speakers](16_transcription-and-speakers.md) — meeting transcription, loop guard, speaker labels

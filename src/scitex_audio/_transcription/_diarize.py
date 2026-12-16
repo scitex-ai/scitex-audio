@@ -25,8 +25,9 @@ Pipeline
 
 from __future__ import annotations
 
+import inspect
 import time
-from typing import Any, Optional, Protocol, Sequence, Union
+from typing import Any, Callable, Optional, Protocol, Sequence, Union
 
 import numpy as np
 
@@ -164,6 +165,7 @@ def diarize(
     temperature: float = 0.1,
     min_speaker_seconds: Optional[float] = None,
     engine: Optional[DiarizationEngine] = None,
+    progress: Optional[Callable[[float], None]] = None,
 ) -> Diarization:
     """Identify who speaks when, with a top-k posterior per segment.
 
@@ -191,6 +193,10 @@ def diarize(
         disabled when ``num_speakers`` is given.
     engine : DiarizationEngine, optional
         Backend; default :class:`SherpaOnnxEngine` (``[diarize]`` extra).
+    progress : callable, optional
+        Called with the completed fraction (0..1): segmentation/clustering
+        reports up to 0.7 (when the engine accepts ``progress=``), segment
+        labelling the rest.
 
     Returns
     -------
@@ -210,7 +216,13 @@ def diarize(
 
         engine = SherpaOnnxEngine()
 
-    turns = [(float(a), float(b), int(k)) for a, b, k in engine.diarize(x, num_speakers)]
+    report = progress or (lambda _f: None)
+    kw = {}
+    if progress and "progress" in inspect.signature(engine.diarize).parameters:
+        kw["progress"] = lambda f: report(0.7 * f)
+    raw = engine.diarize(x, num_speakers, **kw)
+    report(0.7)
+    turns = [(float(a), float(b), int(k)) for a, b, k in raw]
     turns = [t for t in turns if t[1] > t[0]]
     if not turns:
         return Diarization(labels=[], turns=[], speakers=[],
@@ -244,7 +256,8 @@ def diarize(
 
     out: list[SpeakerTurn] = []
     n_low = n_agree = n_no_speech = 0
-    for a, b in units:
+    for i_unit, (a, b) in enumerate(units):
+        report(0.7 + 0.3 * i_unit / max(len(units), 1))
         spans = _speech_spans(a, b, turns)
         overlap: dict[int, float] = {}
         for t_a, t_b, k in turns:
@@ -297,6 +310,7 @@ def diarize(
         "relative score, not a calibrated probability",
         "wall_seconds": round(time.time() - t0, 1),
     }
+    report(1.0)
     return Diarization(labels=out, turns=named_turns, speakers=names, summary=summary)
 
 

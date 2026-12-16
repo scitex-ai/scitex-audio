@@ -194,3 +194,12 @@ def test_speaker_labels_rejects_unknown_style():
     # Assert
     with pytest.raises(ValueError):
         speaker_labels(2, "klingon")
+
+
+def test_progress_is_monotonic_and_ends_at_one():
+    # Arrange
+    seen = []
+    # Act
+    diarize(AUDIO, num_speakers=3, segments=SEGMENTS, engine=ToneEngine(), progress=seen.append)
+    # Assert
+    assert (seen == sorted(seen), seen[-1]) == (True, 1.0)

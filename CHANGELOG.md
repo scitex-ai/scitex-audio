@@ -25,7 +25,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   new `diarize-audio`.
 - MCP: `audio_transcribe_and_diarize`, `audio_diarize`; `audio_transcribe`
   accepts `timeout`.
-- Extras: `[stt]` (faster-whisper), `[diarize]` (sherpa-onnx).
+- HTTP API (`[web]` extra, FastAPI): `POST /transcriptions` (upload, or a
+  server path inside configured input roots) returns 202 + job id;
+  `GET /transcriptions/{id}` (state, stage, progress), `GET
+  /transcriptions/{id}/result?format=txt|srt|json`, `DELETE`, list, health.
+  Backed by `TranscriptionJobs` (background worker, on-disk `status.json`,
+  files 0600 under the output dir). `create_transcription_router(...,
+  dependencies=)` mounts behind a host's auth.
+- `progress=` callbacks on `transcribe_audio`, `diarize` and
+  `transcribe_and_diarize`.
+- Extras: `[stt]` (faster-whisper), `[diarize]` (sherpa-onnx), `[web]`.
 
 ### Changed
 - whisper.cpp: the 120 s limit is configurable (`timeout=`,

@@ -216,6 +216,11 @@ sa.save_transcript(tr, "out/")   # [00:01:23] 人A(0.82): …  /  .srt  /  .json
 tr.quality                       # segments, unique ratio, chars/min, loop status
 ```
 
+For the HTTP API, install `[web]` and run
+`uvicorn --factory scitex_audio.web:create_web_app`. `POST /transcriptions`
+returns a job id; poll `GET /transcriptions/{id}`, then fetch
+`.../result?format=txt|srt|json`.
+
 See `scitex-audio skills get 16_transcription-and-speakers`.
 
 </details>
