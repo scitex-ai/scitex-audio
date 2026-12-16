@@ -46,8 +46,8 @@ dependencies = [
     "rich",
     "scitex-logging",
     "soundfile",
-    "scitex_dev",
-    "scitex-dev>=0.11.7",
+    # skills_click_group + deprecated_alias (group-forwarding help) ship in 0.42.
+    "scitex-dev>=0.42",
 ]
 
 [project.optional-dependencies]
@@ -170,6 +170,8 @@ asyncio_mode = "auto"
 addopts = "--cov=scitex_audio --cov-report=term-missing --cov-report=html:tests/coverage"
 markers = [
     "network: end-to-end test that reaches a real network service (e.g. gTTS)",
+    "smoke: fast (<60 s) subprocess-driven CLI happy paths (tests/smoke/)",
+    "e2e: slow end-to-end workflows on real subsystems; run with RUN_E2E=1 (tests/e2e/)",
 ]
 
 [tool.coverage.run]

@@ -151,7 +151,7 @@ def register(group):
         needs ffmpeg. SCITEX_AUDIO_WHISPER_CLI and SCITEX_AUDIO_WHISPER_MODEL
         are file paths. faster-whisper needs: pip install 'scitex-audio[stt]'.
         Speaker labels (--speakers/--diarize) need: pip install 'scitex-audio[diarize]'.
-        Setup: scitex-audio skills get 01_installation
+        Setup: scitex-audio dev skills get 01_installation
 
         \b
         Every transcript is scored (segments, unique ratio, chars/min); a

@@ -137,6 +137,6 @@ status = check_wsl_audio()
 ```
 
 ```bash
-scitex-audio check       # human-readable
-scitex-audio check --json
+scitex-audio validate-backends         # human-readable
+scitex-audio validate-backends --json
 ```

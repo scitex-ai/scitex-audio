@@ -246,7 +246,7 @@ def transcribe(
             "error": (
                 "whisper-cli not found. Install whisper.cpp separately and set "
                 "SCITEX_AUDIO_WHISPER_CLI to its executable file path. "
-                "Setup: scitex-audio skills get 01_installation"
+                "Setup: scitex-audio dev skills get 01_installation"
             ),
         }
 
@@ -258,7 +258,7 @@ def transcribe(
             "error": (
                 f"Whisper model '{model}' not found. Download a matching GGML "
                 "model and set SCITEX_AUDIO_WHISPER_MODEL to its .bin file path. "
-                "Setup: scitex-audio skills get 01_installation"
+                "Setup: scitex-audio dev skills get 01_installation"
             ),
         }
 

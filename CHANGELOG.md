@@ -62,6 +62,30 @@ versions follow [Semantic Versioning](https://semver.org/).
   `SCITEX_AUDIO_STT_TIMEOUT`, `0` = none); the ffmpeg conversion follows it,
   resamples to 16 kHz mono, and a conversion timeout is reported instead of
   raised.
+- `skills` is scitex-dev's shared `skills_click_group`, now under
+  `scitex-audio dev skills` (§13); the hand-rolled `_cli/_skills.py` is gone.
+  Top-level `scitex-audio skills` forwards with a once-per-shell warning until
+  v0.5.0. `install`/`export` now export to `~/.claude/skills/scitex/` (the
+  ecosystem default); the old `--no-link` / `--claude-symlink` options are gone.
+- `check-backends` is renamed `validate-backends` (one checking verb
+  ecosystem-wide); `check-backends` forwards with a warning until v0.5.0 and
+  `check` redirects to the new name.
+- `mcp list-tools` reads the live FastMCP registry instead of a hand-kept list,
+  so the transcription, diarization and minutes tools are listed.
+- README: a transcription quick start (install, one command, output files,
+  speaker names), MCP connection and REST examples, Architecture as a mermaid
+  figure, two-row badges with Read the Docs, and a SciTeX Ecosystem section.
+- Tests: `tests/smoke/` (subprocess CLI happy paths, `smoke` marker) and
+  `tests/e2e/` (real faster-whisper `tiny` transcription, `e2e` marker, runs
+  only with `RUN_E2E=1`).
+- `scitex-dev>=0.42` (was a duplicated, looser pin).
+- The relay client and server now live in `scitex_audio._relay`
+  (`_client.py`, `_server.py`); `mcp_server.run_relay_server` is still
+  importable.
+
+### Fixed
+- Relay `GET /list_backends` raised `NameError`; it now returns the same JSON
+  as the `audio_available_backends` MCP tool.
 
 ## [0.3.2] - 2026-12-03
 
