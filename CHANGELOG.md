@@ -7,6 +7,45 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Transcription + speaker identification (`scitex_audio._transcription`):
+  `transcribe_audio` (faster-whisper, default `large-v3-turbo` int8 with VAD,
+  beam 5, `condition_on_previous_text=False`; or whisper.cpp), `diarize`
+  (sherpa-onnx pyannote segmentation-3.0 + ERes2Net; optional known speaker
+  count; per-segment top-k posteriors; low-confidence flag; labels
+  人A/Speaker A/custom; small-speaker merge; speech-only embedding so silent
+  lead-ins do not mislabel or mistime a segment), `merge_diarization`,
+  `transcribe_and_diarize`, `format_transcript` / `save_transcript`
+  (txt `[hh:mm:ss] 人A(0.82): …`, srt, json; files mode 0600).
+- Hallucination-loop guard on every transcript: segment count, unique ratio,
+  longest identical run, chars/min; `on_loop="raise"|"warn"|"ignore"`. The
+  whisper.cpp `transcribe()` result now carries a `quality` report.
+- CLI: `transcribe-audio --backend faster-whisper --speakers N --diarize
+  --labels --top-k --out DIR --on-loop --timeout` (exit 3 on a loop);
+  new `diarize-audio`.
+- MCP: `audio_transcribe_and_diarize`, `audio_diarize`; `audio_transcribe`
+  accepts `timeout`.
+- Audio App and Web API, following the SciTeX SDK app pattern:
+  - `scitex_audio._django` (`scitex.apps` → `audio`, `manifest.json`):
+    upload a recording, live progress, txt/srt/json download.
+  - `scitex_audio._rest:PLUGIN` (`scitex.apis` → `audio`): project-scoped
+    `audio.transcriptions.submit` (202 + job), `get` (status, optionally
+    the transcript), `list`, `delete`. Served as REST under
+    `/api/v1/audio/` and as hosted MCP.
+  - Both use `TranscriptionJobs`: a background worker, an on-disk
+    `status.json`, and files with mode 0600 under
+    `<project>/.scitex/audio/transcriptions/`.
+- `progress=` callbacks on `transcribe_audio`, `diarize` and
+  `transcribe_and_diarize`.
+- Extras: `[stt]` (faster-whisper), `[diarize]` (sherpa-onnx), `[server]`
+  (django, scitex-sdk[gui]).
+
+### Changed
+- whisper.cpp: the 120 s limit is configurable (`timeout=`,
+  `SCITEX_AUDIO_STT_TIMEOUT`, `0` = none); the ffmpeg conversion follows it,
+  resamples to 16 kHz mono, and a conversion timeout is reported instead of
+  raised.
+
 ## [0.3.2] - 2026-12-03
 
 0.3.1 was tagged but never reached PyPI. Its release run failed at checkout

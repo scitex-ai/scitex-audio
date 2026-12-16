@@ -5,3 +5,7 @@ intransitive_verbs:
   # remote host:port). Moby classifies it as both noun and verb, so the §1
   # noun-leaf check flags it without this hint.
   - relay
+transitive_verbs:
+  # `diarize` = assign speaker labels to stretches of audio (speaker
+  # diarization); used as `diarize-audio`. Not in Moby POS.
+  - diarize

@@ -1,0 +1,118 @@
+{% extends "scitex_sdk/app/app_shell.html" %}
+{% load static scitex_static scitex_project_picker %}
+{% block extra_css %}
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  {% scitex_project_provider_meta %}
+  <link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/app-header.css' %}">
+  <style>
+    .audio-app { margin: 0 auto; max-width: 56rem; padding: 1rem 1.5rem; }
+    .audio-app .muted { opacity: .75; font-size: .9rem; }
+    .audio-app form { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; align-items: center;
+                      border: 1px solid currentColor; border-radius: 6px; padding: 1rem; margin: 1rem 0; }
+    .audio-app form button { grid-column: 2; justify-self: start; }
+    .audio-app table { border-collapse: collapse; width: 100%; }
+    .audio-app th, .audio-app td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid rgba(127,127,127,.3); font-size: .9rem; }
+    .audio-app progress { width: 8rem; }
+    .audio-app .failed { color: #d92d20; }
+  </style>
+{% endblock %}
+
+{% block scitex_app_content %}
+<div class="audio-app">
+  <div data-stx-app-header data-app-title="SciTeX Audio"
+       {% if app_version %}data-app-version="{{ app_version }}"{% endif %}>
+    {% scitex_project_picker scope="project" current=project.id %}
+  </div>
+  <p class="muted">Project <strong>{{ project.name }}</strong>. Recordings are transcribed on this server; audio is not sent elsewhere.</p>
+
+  <form id="transcribe-form" enctype="multipart/form-data">
+    {% csrf_token %}
+    <label for="file">Recording</label><input id="file" name="file" type="file" accept="audio/*,video/*" required>
+    <label for="language">Language</label><input id="language" name="language" placeholder="ja (empty = detect)" value="ja">
+    <label for="num_speakers">Speakers</label><input id="num_speakers" name="num_speakers" type="number" min="1" placeholder="known count (optional)">
+    <label for="diarize">Label speakers</label><input id="diarize" name="diarize" type="checkbox" value="1" checked>
+    <label for="labels">Labels</label>
+    <select id="labels" name="labels"><option value="ja">人A, 人B, …</option><option value="en">Speaker A, …</option></select>
+    <label for="backend">Engine</label>
+    <select id="backend" name="backend"><option>faster-whisper</option><option>whisper.cpp</option></select>
+    <button type="submit">Transcribe</button>
+  </form>
+  <p id="message" class="muted" role="status"></p>
+
+  <h2>Transcriptions</h2>
+  <table>
+    <thead><tr><th>Started</th><th>State</th><th>Progress</th><th>Quality</th><th>Speakers</th><th>Download</th></tr></thead>
+    <tbody id="jobs">
+    {% for job in jobs %}
+      <tr data-job="{{ job.id }}" data-state="{{ job.state }}">
+        <td>{{ job.id|slice:":8" }}</td>
+        <td class="state{% if job.state == 'failed' %} failed{% endif %}">{{ job.state }}</td>
+        <td><progress max="1" value="{{ job.progress }}"></progress></td>
+        <td class="quality">{{ job.quality.status|default:"" }}</td>
+        <td class="speakers">{{ job.speakers|join:", "|default:"" }}</td>
+        <td class="files">{% for f in job.formats %}<a href="transcriptions/{{ job.id }}/result.{{ f }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">{{ f }}</a> {% endfor %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">No transcriptions yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+<script>
+(function () {
+  const form = document.getElementById("transcribe-form");
+  const message = document.getElementById("message");
+  const query = window.location.search;  // keeps ?project=owner/slug
+
+  function render(row, st) {
+    row.dataset.state = st.state;
+    row.querySelector(".state").textContent = st.state + (st.stage && st.stage !== st.state ? " (" + st.stage + ")" : "");
+    row.querySelector(".state").classList.toggle("failed", st.state === "failed");
+    row.querySelector("progress").value = st.progress || 0;
+    row.querySelector(".quality").textContent = st.quality ? st.quality.status : "";
+    row.querySelector(".speakers").textContent = (st.speakers || []).join(", ");
+    row.querySelector(".files").innerHTML = (st.formats || []).map(
+      f => '<a href="transcriptions/' + st.id + '/result.' + f + query + '">' + f + "</a>").join(" ");
+    if (st.error) row.title = st.error;
+  }
+
+  function poll(row) {
+    fetch("transcriptions/" + row.dataset.job + "/" + query, {credentials: "same-origin"})
+      .then(r => r.json()).then(st => {
+        render(row, st);
+        if (st.state === "queued" || st.state === "running") setTimeout(() => poll(row), 2000);
+      });
+  }
+
+  document.querySelectorAll("tr[data-job]").forEach(row => {
+    if (row.dataset.state === "queued" || row.dataset.state === "running") poll(row);
+  });
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    message.textContent = "Uploading…";
+    fetch("transcriptions/" + query, {method: "POST", body: new FormData(form), credentials: "same-origin",
+           headers: {"X-CSRFToken": form.querySelector("[name=csrfmiddlewaretoken]").value}})
+      .then(r => r.json().then(body => ({ok: r.ok, body})))
+      .then(({ok, body}) => {
+        if (!ok) { message.textContent = body.error || "Upload failed"; return; }
+        message.textContent = "Queued.";
+        const tbody = document.getElementById("jobs");
+        if (tbody.querySelector("td[colspan]")) tbody.innerHTML = "";
+        const row = document.createElement("tr");
+        row.dataset.job = body.id;
+        row.innerHTML = '<td>' + body.id.slice(0, 8) + '</td><td class="state"></td><td><progress max="1"></progress></td>' +
+                        '<td class="quality"></td><td class="speakers"></td><td class="files"></td>';
+        tbody.prepend(row);
+        render(row, body);
+        poll(row);
+      });
+  });
+})();
+</script>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script type="module" src="{% app_static 'scitex_sdk/ui/js/app/app-header.js' %}"></script>
+{% endblock %}

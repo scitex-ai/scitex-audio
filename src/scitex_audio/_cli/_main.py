@@ -12,6 +12,7 @@ from scitex_audio import __version__
 
 from ._commands import (
     register_backends,
+    register_diarize,
     register_env,
     register_playback,
     register_speak,
@@ -102,6 +103,7 @@ register_speak(audio)
 register_backends(audio)
 register_playback(audio)
 register_stt(audio)
+register_diarize(audio)
 register_env(audio)
 register_system_deps(audio)
 
