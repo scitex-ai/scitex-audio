@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # File: scitex-audio/src/scitex_audio/_transcription/_jobs.py
 
-"""Background transcription jobs with on-disk status, for HTTP and other hosts.
+"""Background transcription jobs with on-disk status, for the API and the app.
 
 A long recording takes minutes, so web requests must not run it inline.
 :class:`TranscriptionJobs` runs :func:`transcribe_and_diarize` on a worker
@@ -30,7 +30,7 @@ import shutil
 import threading
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, BinaryIO, Iterable, Optional, Union
 
@@ -90,6 +90,9 @@ class TranscriptionJobs:
     transcribe_options, diarize_options : dict, optional
         Defaults forwarded to :func:`transcribe_and_diarize`
         (e.g. ``{"model": "large-v3-turbo", "device": "cuda"}``).
+    executor : concurrent.futures.Executor, optional
+        Shared worker pool (e.g. one GPU queue for every project's jobs);
+        default: a private pool of ``max_workers`` threads.
     """
 
     def __init__(
@@ -100,6 +103,7 @@ class TranscriptionJobs:
         max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES,
         transcribe_options: Optional[dict[str, Any]] = None,
         diarize_options: Optional[dict[str, Any]] = None,
+        executor: Optional[Executor] = None,
     ):
         self.output_dir = Path(output_dir or transcription_output_dir()).resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -108,7 +112,10 @@ class TranscriptionJobs:
         self.max_upload_bytes = max_upload_bytes
         self.transcribe_options = dict(transcribe_options or {})
         self.diarize_options = dict(diarize_options or {})
-        self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="stx-stt")
+        self._own_pool = executor is None
+        self._pool = executor or ThreadPoolExecutor(
+            max_workers=max_workers, thread_name_prefix="stx-stt"
+        )
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------ paths
@@ -284,7 +291,9 @@ class TranscriptionJobs:
         raise TimeoutError(f"job {job_id} still running after {timeout}s")
 
     def shutdown(self, wait: bool = True) -> None:
-        self._pool.shutdown(wait=wait)
+        """Stop the private worker pool (a shared executor is left running)."""
+        if self._own_pool:
+            self._pool.shutdown(wait=wait)
 
 
 # EOF

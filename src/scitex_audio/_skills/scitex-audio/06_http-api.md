@@ -1,58 +1,66 @@
 ---
 description: |
-  [TOPIC] scitex-audio HTTP API
-  [DETAILS] FastAPI endpoints for background transcription + speaker-identification jobs — POST /transcriptions (upload or allow-listed server path) returns 202 + job id; poll GET /transcriptions/{id} for state/stage/progress; GET .../result?format=txt|srt|json; DELETE; mount via create_transcription_router behind the host's auth.
+  [TOPIC] scitex-audio Web API and Audio App
+  [DETAILS] Transcription jobs over HTTP through the SciTeX SDK — operations declared in scitex_audio._rest (scitex.apis entry point; REST under /api/v1/audio/ and hosted MCP), and the Audio App UI in scitex_audio._django (scitex.apps; upload, progress, txt/srt/json download). Project-scoped, background jobs, 202 + polling.
 tags: [scitex-audio-http-api]
 ---
 
-# HTTP API — background transcription jobs
+# Web API and Audio App
 
-`pip install 'scitex-audio[web]'`. Each endpoint calls one
-`TranscriptionJobs` method, so long recordings never block a request:
+scitex-audio follows the SciTeX app pattern. A SciTeX host such as the Hub
+serves two parts, and both use the same `TranscriptionJobs` and the same job
+folder in the project:
+
+| Part | Module | Entry point | Served at |
+|---|---|---|---|
+| Web API (also hosted MCP) | `scitex_audio._rest:PLUGIN` | `scitex.apis` → `audio` | `/api/v1/audio/…` |
+| Audio App (UI) | `scitex_audio._django` (`AudioConfig`, `manifest.json`) | `scitex.apps` → `audio` | `/apps/audio/` |
+
+Install with `pip install 'scitex-audio[server,stt,diarize]'`.
+
+## Operations
+
+| Method | Path | Operation | Answer |
+|---|---|---|---|
+| POST | `/api/v1/audio/transcriptions/submit` | `audio.transcriptions.submit` | **202** `{"job": {...}}` |
+| GET | `/api/v1/audio/transcriptions/{transcription_id}` | `audio.transcriptions.get` | state, stage, progress 0..1, quality, speakers; with `format=txt\|srt\|json` also `result` |
+| GET | `/api/v1/audio/transcriptions` | `audio.transcriptions.list` | paginated, newest first |
+| DELETE | `/api/v1/audio/transcriptions/{transcription_id}` | `audio.transcriptions.delete` | 204 |
+
+Every operation needs `project=owner/slug`. The `submit` parameters are:
+- `audio`: a project-relative path, resolved through `ProjectAccess.path`, so it cannot point outside the project.
+- `language`
+- `backend`: `faster_whisper` or `whisper_cpp`
+- `model`
+- `num_speakers`
+- `diarize`
+- `top_k`
+- `labels`
+- `low_confidence`
+- `on_loop`
+
+Write calls need an `Idempotency-Key` header. The host handles auth and
+scopes (`audio:transcriptions:read|write`); the package contains no auth
+code.
 
 ```bash
-uvicorn --factory scitex_audio.web:create_web_app --host 127.0.0.1 --port 8090
-curl -F file=@meeting.mp3 -F language=ja -F num_speakers=4 localhost:8090/transcriptions
-#  -> 202 {"id": "<job>", "state": "queued", "links": {...}}
-curl localhost:8090/transcriptions/<job>            # state, stage, progress 0..1, quality
-curl "localhost:8090/transcriptions/<job>/result?format=txt"   # or srt / json
-curl -X DELETE localhost:8090/transcriptions/<job>
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" \
+  -d project=me/survey -d audio=rec/meeting.mp3 -d num_speakers=4 -d language=ja \
+  https://scitex.ai/api/v1/audio/transcriptions/submit
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://scitex.ai/api/v1/audio/transcriptions/<id>?project=me/survey&format=txt"
 ```
 
-The form fields for `POST /transcriptions` are `file` (an upload) **or**
-`path` (a file on the server). `path` is accepted only inside
-`TranscriptionJobs(input_roots=...)`, and no input roots are set by default.
-The other fields are `language`, `backend`, `model`, `num_speakers`,
-`diarize`, `top_k`, `labels`, `low_confidence` and `on_loop`.
+## Audio App
 
-Job files are stored under `$SCITEX_AUDIO_TRANSCRIPTION_DIR`, which defaults
-to `~/.scitex/audio/runtime/transcriptions/<job>/`. Each file has mode 0600.
-Job ids are validated, and an uploaded file's name is never used as a path.
-By default one job runs at a time; later jobs wait in a queue.
+The page lets you upload a recording and set the language, speaker count,
+label style and engine. It shows each job's state and progress, polling every
+2 s, and links the txt/srt/json files when the job is done. Uploading needs
+write access to the project and a CSRF token.
 
-There is no authentication code in the package. To use it inside another
-app, mount `create_transcription_router(jobs, prefix=..., dependencies=[...])`
-behind that app's authentication. To run it on its own, bind it to
-127.0.0.1 or put it behind an authenticating reverse proxy.
+## Jobs
 
-Python equivalent:
-
-```python
-jobs = sa.TranscriptionJobs(transcribe_options={"device": "cuda"})
-job = jobs.submit(upload=open("m.mp3", "rb"), filename="m.mp3", num_speakers=4, language="ja")
-jobs.status(job)["progress"]; jobs.result(job, "txt")
-```
-
-| Method | Path | Delegates to |
-|---|---|---|
-| POST | `/transcriptions` | `TranscriptionJobs.submit` |
-| GET | `/transcriptions` | `TranscriptionJobs.list_jobs` |
-| GET | `/transcriptions/{id}` | `TranscriptionJobs.status` |
-| GET | `/transcriptions/{id}/result?format=` | `TranscriptionJobs.result` |
-| DELETE | `/transcriptions/{id}` | `TranscriptionJobs.delete` |
-| GET | `/health` | liveness |
-
-Errors use the ecosystem envelope: `{error, code, detail, remediation, timestamp}`.
-The status codes are 400 (bad input), 403 (`path-not-allowed`),
-404 (`job-not-found`), 409 (`job-not-finished` / `job-active`) and
-422 (validation).
+- **Storage:** jobs are kept in `<project>/.scitex/audio/transcriptions/<id>/`: `status.json`, the uploaded input, and `transcript.{txt,srt,json}`. Every file has mode 0600. Job ids are validated, and upload filenames are never used as paths.
+- **Queue:** one worker serves every project, so heavy jobs run one at a time.
+- **Host defaults:** set them at startup, e.g. `scitex_audio._rest.configure_jobs({"device": "cuda"})`.
+- **Without a host:** `scitex_audio.TranscriptionJobs(output_dir)` offers the same submit, status and result methods.

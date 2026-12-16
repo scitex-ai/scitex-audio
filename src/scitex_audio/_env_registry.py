@@ -90,7 +90,7 @@ ENV_REGISTRY: List[EnvVar] = [
     ),
     EnvVar(
         "SCITEX_AUDIO_TRANSCRIPTION_DIR",
-        "Job directory for the transcription HTTP API",
+        "Default job directory for standalone TranscriptionJobs",
         "stt",
     ),
     EnvVar(

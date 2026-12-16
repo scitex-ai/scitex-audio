@@ -25,16 +25,20 @@ versions follow [Semantic Versioning](https://semver.org/).
   new `diarize-audio`.
 - MCP: `audio_transcribe_and_diarize`, `audio_diarize`; `audio_transcribe`
   accepts `timeout`.
-- HTTP API (`[web]` extra, FastAPI): `POST /transcriptions` (upload, or a
-  server path inside configured input roots) returns 202 + job id;
-  `GET /transcriptions/{id}` (state, stage, progress), `GET
-  /transcriptions/{id}/result?format=txt|srt|json`, `DELETE`, list, health.
-  Backed by `TranscriptionJobs` (background worker, on-disk `status.json`,
-  files 0600 under the output dir). `create_transcription_router(...,
-  dependencies=)` mounts behind a host's auth.
+- Audio App and Web API, following the SciTeX SDK app pattern:
+  - `scitex_audio._django` (`scitex.apps` → `audio`, `manifest.json`):
+    upload a recording, live progress, txt/srt/json download.
+  - `scitex_audio._rest:PLUGIN` (`scitex.apis` → `audio`): project-scoped
+    `audio.transcriptions.submit` (202 + job), `get` (status, optionally
+    the transcript), `list`, `delete`. Served as REST under
+    `/api/v1/audio/` and as hosted MCP.
+  - Both use `TranscriptionJobs`: a background worker, an on-disk
+    `status.json`, and files with mode 0600 under
+    `<project>/.scitex/audio/transcriptions/`.
 - `progress=` callbacks on `transcribe_audio`, `diarize` and
   `transcribe_and_diarize`.
-- Extras: `[stt]` (faster-whisper), `[diarize]` (sherpa-onnx), `[web]`.
+- Extras: `[stt]` (faster-whisper), `[diarize]` (sherpa-onnx), `[server]`
+  (django, scitex-sdk[gui]).
 
 ### Changed
 - whisper.cpp: the 120 s limit is configurable (`timeout=`,

@@ -216,10 +216,11 @@ sa.save_transcript(tr, "out/")   # [00:01:23] 人A(0.82): …  /  .srt  /  .json
 tr.quality                       # segments, unique ratio, chars/min, loop status
 ```
 
-For the HTTP API, install `[web]` and run
-`uvicorn --factory scitex_audio.web:create_web_app`. `POST /transcriptions`
-returns a job id; poll `GET /transcriptions/{id}`, then fetch
-`.../result?format=txt|srt|json`.
+In a SciTeX host such as the Hub, `pip install 'scitex-audio[server]'` adds two parts:
+- **Audio App** (`/apps/audio/`): upload a recording, watch progress, download txt/srt/json.
+- **Web API** (`/api/v1/audio/transcriptions/...`, also available as hosted MCP): `submit` answers 202 with a job; poll `get`.
+
+See `scitex-audio skills get 06_http-api`.
 
 See `scitex-audio skills get 16_transcription-and-speakers`.
 

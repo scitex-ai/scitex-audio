@@ -34,7 +34,7 @@ tags: [scitex-audio-env-vars]
 | `SCITEX_AUDIO_WHISPER_CLI` | Path to the `whisper-cli` executable file (STT). | auto | path |
 | `SCITEX_AUDIO_WHISPER_MODEL` | Path to a GGML model `.bin` file; overrides model-name lookup. | auto-discovered | path |
 | `SCITEX_AUDIO_STT_TIMEOUT` | whisper-cli time limit in seconds; `0` = no limit. | `120` | float |
-| `SCITEX_AUDIO_TRANSCRIPTION_DIR` | Job directory for the transcription HTTP API / `TranscriptionJobs`. | `~/.scitex/audio/runtime/transcriptions` | path |
+| `SCITEX_AUDIO_TRANSCRIPTION_DIR` | Default directory for standalone `TranscriptionJobs` (the Web API and Audio App use the project's `.scitex/audio/transcriptions/`). | `~/.scitex/audio/runtime/transcriptions` | path |
 | `SCITEX_AUDIO_DIARIZATION_MODEL_DIR` | Directory with the sherpa-onnx diarization ONNX models. | `~/.scitex/audio/runtime/models/diarization` | path |
 
 ## Cross-package (ecosystem-wide)
