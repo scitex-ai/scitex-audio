@@ -7,6 +7,7 @@ every ``register`` in turn, keeping the orchestrator thin.
 """
 
 from ._backends import register as register_backends
+from ._diarize import register as register_diarize
 from ._env import register as register_env
 from ._playback import register as register_playback
 from ._speak import register as register_speak
@@ -15,6 +16,7 @@ from ._system_deps import register as register_system_deps
 
 __all__ = [
     "register_backends",
+    "register_diarize",
     "register_env",
     "register_playback",
     "register_speak",

@@ -82,6 +82,17 @@ ENV_REGISTRY: List[EnvVar] = [
         "Path to a GGML model .bin file (overrides model-name lookup)",
         "stt",
     ),
+    EnvVar(
+        "SCITEX_AUDIO_STT_TIMEOUT",
+        "whisper-cli time limit in seconds (0 = no limit)",
+        "stt",
+        "120",
+    ),
+    EnvVar(
+        "SCITEX_AUDIO_DIARIZATION_MODEL_DIR",
+        "Directory holding the sherpa-onnx diarization models",
+        "stt",
+    ),
     # Storage
     EnvVar(
         "SCITEX_DIR",

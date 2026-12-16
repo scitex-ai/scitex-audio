@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "scitex-audio"
 version = "0.3.2"
-description = "Text-to-Speech with multiple backends for scientific workflows"
+description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.10"
@@ -17,6 +17,9 @@ keywords = [
     "text-to-speech",
     "audio",
     "speech",
+    "speech-to-text",
+    "whisper",
+    "diarization",
     "scitex",
     "science",
 ]
@@ -66,9 +69,20 @@ mcp = [
 pyttsx3 = [
     "pyttsx3",
 ]
+# Local speech-to-text with faster-whisper (CTranslate2); CUDA optional.
+stt = [
+    "faster-whisper>=1.1",
+]
+# Offline speaker identification: pyannote segmentation-3.0 + ERes2Net
+# embeddings through sherpa-onnx (CPU, no Hugging Face token).
+diarize = [
+    "sherpa-onnx>=1.12",
+]
 dev = [
     "elevenlabs",
     "fastmcp>=2.0",
+    "faster-whisper>=1.1",
+    "sherpa-onnx>=1.12",
     "huggingface-hub",
     "pytest-asyncio",
     "pytest-cov>=4.0",
@@ -90,6 +104,8 @@ all = [
     "scitex-audio[luxtts]",
     "scitex-audio[mcp]",
     "scitex-audio[pyttsx3]",
+    "scitex-audio[stt]",
+    "scitex-audio[diarize]",
 ]
 
 [project.scripts]
