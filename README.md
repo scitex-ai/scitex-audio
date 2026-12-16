@@ -194,6 +194,40 @@ print(result["segments"])  # timestamped segments
 </details>
 
 <details>
+<summary><strong>Meeting transcription with speakers (faster-whisper + sherpa-onnx)</strong></summary>
+
+<br>
+
+Transcription and speaker identification both run locally, and no audio is
+uploaded. `pip install 'scitex-audio[stt,diarize]'` installs them; ffmpeg
+must be on PATH. Every transcript is checked for Whisper's repetition
+("hallucination") loop. On a loop the CLI exits with code 3.
+
+```bash
+scitex-audio transcribe-audio meeting.mp3 -b faster-whisper -l ja --speakers 4 --out out/
+scitex-audio diarize-audio meeting.mp3 --speakers 4
+```
+
+```python
+import scitex_audio as sa
+
+tr = sa.transcribe_and_diarize("meeting.mp3", num_speakers=4, language="ja")
+sa.save_transcript(tr, "out/")   # [00:01:23] 人A(0.82): …  /  .srt  /  .json
+tr.quality                       # segments, unique ratio, chars/min, loop status
+```
+
+In a SciTeX host such as the Hub, `pip install 'scitex-audio[server]'` adds two parts:
+- **Audio App** (`/apps/audio/`): upload a recording, watch progress, download txt/srt/json.
+- **Web API** (`/api/v1/audio/transcriptions/...`, also available as hosted MCP): `submit` answers 202 with a job; poll `get`.
+
+Without a Hub, `scitex-audio gui open --working-dir ~/meetings` serves the same app
+locally on port 31302. See `scitex-audio skills get 06_http-api`.
+
+See `scitex-audio skills get 16_transcription-and-speakers`.
+
+</details>
+
+<details>
 
 <details>
 <summary><strong>MCP Server — for AI Agents</strong></summary>
@@ -211,6 +245,8 @@ AI agents can speak through the MCP protocol for notifications and accessibility
 | `audio_stop_speech` | Stop any currently playing speech |
 | `audio_announce_context` | Announce current directory and git branch |
 | `audio_transcribe` | Speech-to-text via whisper.cpp |
+| `audio_transcribe_and_diarize` | Transcript with speaker labels and posteriors |
+| `audio_diarize` | Who spoke when (speaker turns only) |
 | `audio_available_models` | Show installed whisper models + CLI status |
 
 <sub><b>Table 2.</b> MCP tools available for AI-assisted audio. All tools accept JSON parameters and return JSON results.</sub>

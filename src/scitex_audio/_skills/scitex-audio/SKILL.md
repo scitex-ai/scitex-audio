@@ -1,8 +1,8 @@
 ---
 name: scitex-audio
 description: |
-  [WHAT] Unified text-to-speech (ElevenLabs / LuxTTS / gTTS / pyttsx3 with automatic fallback) AND local speech-to-text (whisper.cpp — tiny / base / small / medium / large-v3-turbo models). Smart local/relay routing so headless servers or WSL machines play audio on your laptop via a lightweight relay, SSH-tunnelable. Sequential playback queue prevents audio overlap when multiple agents speak concurrently…
-  [WHEN] Use whenever the user asks to "say this", "speak", "play this text aloud", "voice notification", "read this out loud", "TTS this", "generate an audio file of …", "transcribe this audio", "speech to text", "whisper this .
+  [WHAT] Unified text-to-speech (ElevenLabs / LuxTTS / gTTS / pyttsx3 with automatic fallback) AND local speech-to-text (faster-whisper or whisper.cpp, with a hallucination-loop guard) plus offline speaker identification (sherpa-onnx; 人A/人B labels with top-k posteriors). Smart local/relay routing so headless servers or WSL machines play audio on your laptop via a lightweight relay, SSH-tunnelable. Sequential playback queue prevents audio overlap when multiple agents speak concurrently…
+  [WHEN] Use whenever the user asks to "say this", "speak", "play this text aloud", "voice notification", "read this out loud", "TTS this", "generate an audio file of …", "transcribe this audio", "transcribe this meeting with speakers", "who said what", "diarize", "speech to text", "whisper this .
   [HOW] wav / .mp3", "convert audio to text", "play audio on my laptop from the server", "check WSL audio", "announce the branch / directory", or needs voice I/O in any form.
 tags: [scitex-audio]
 allowed-tools: mcp__scitex__audio_*
@@ -12,12 +12,12 @@ interfaces:
   cli: 1
   mcp: 3
   skills: 2
-  http: 0
+  http: 1
 ---
 
 # scitex-audio
 
-> **Interfaces:** Python ⭐⭐ · CLI ⭐ · MCP ⭐⭐⭐ (primary) · Skills ⭐⭐ · Hook — · HTTP —
+> **Interfaces:** Python ⭐⭐ · CLI ⭐ · MCP ⭐⭐⭐ (primary) · Skills ⭐⭐ · Hook — · HTTP ⭐
 
 Text-to-speech with multiple backends and smart local/relay routing.
 
@@ -45,9 +45,10 @@ rule and empirical verification table.
 
 ## Sub-skills
 
-* Core: [01_installation](01_installation.md), [02_quick-start](02_quick-start.md), [03_python-api](03_python-api.md), [04_cli-reference](04_cli-reference.md)
+* Core: [01_installation](01_installation.md), [02_quick-start](02_quick-start.md), [03_python-api](03_python-api.md), [04_cli-reference](04_cli-reference.md), [06_http-api](06_http-api.md)
 * Workflows: [10_common-workflows](10_common-workflows.md), [11_cli-commands](11_cli-commands.md), [12_mcp-tools-for-ai-agents](12_mcp-tools-for-ai-agents.md)
 * Backends: [14_available-backends](14_available-backends.md), [15_smart-routing](15_smart-routing.md)
+* Speech-to-text: [16_transcription-and-speakers](16_transcription-and-speakers.md) — meeting transcription, loop guard, speaker labels
 
 ## MCP Tools
 
@@ -61,6 +62,8 @@ rule and empirical verification table.
 | `audio_stop_speech` | Stop any currently playing speech |
 | `audio_announce_context` | Say current working dir + git branch |
 | `audio_transcribe` | Speech-to-text via whisper.cpp (any audio format) |
+| `audio_transcribe_and_diarize` | Transcript + speaker labels (人A(0.82): …), loop guard, txt/srt/json |
+| `audio_diarize` | Speaker turns only (who spoke when), top-k posteriors |
 | `audio_available_models` | Show installed whisper models + CLI status |
 | `audio_skills_list` / `audio_skills_get` | Introspect bundled skill pages |
 
@@ -73,6 +76,9 @@ scitex-audio check-backends               # Check audio status (WSL)
 scitex-audio relay --port 31293           # Start relay server
 scitex-audio mcp start                    # Start MCP server (stdio)
 scitex-audio transcribe-audio file.wav    # Speech-to-text via whisper.cpp
+scitex-audio transcribe-audio mtg.mp3 -b faster-whisper --speakers 4 --out out/
+scitex-audio diarize-audio mtg.mp3 --speakers 4   # who spoke when
+scitex-audio gui open --working-dir ~/meetings     # Audio App in the browser
 scitex-audio skills list                  # List skill pages
 ```
 
