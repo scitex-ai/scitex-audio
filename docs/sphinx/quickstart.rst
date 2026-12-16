@@ -57,13 +57,13 @@ CLI
 .. code-block:: bash
 
    # Basic speech
-   scitex-audio speak "Hello world"
-   scitex-audio speak "Bonjour" --backend gtts --voice fr
+   scitex-audio speak-text "Hello world"
+   scitex-audio speak-text "Bonjour" --backend gtts --voice fr
 
    # Backend management
-   scitex-audio backends              # List available backends
-   scitex-audio check                 # Audio status (WSL detection)
-   scitex-audio stop                  # Stop current playback
+   scitex-audio list-backends         # List available backends
+   scitex-audio validate-backends     # Audio status (WSL detection)
+   scitex-audio stop-playback         # Stop current playback
 
    # Relay server (for remote audio)
    scitex-audio relay --port 31293

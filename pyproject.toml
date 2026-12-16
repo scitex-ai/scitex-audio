@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "scitex-audio"
 version = "0.3.2"
-description = "Text-to-Speech with multiple backends for scientific workflows"
+description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.10"
@@ -17,6 +17,9 @@ keywords = [
     "text-to-speech",
     "audio",
     "speech",
+    "speech-to-text",
+    "whisper",
+    "diarization",
     "scitex",
     "science",
 ]
@@ -43,8 +46,8 @@ dependencies = [
     "rich",
     "scitex-logging",
     "soundfile",
-    "scitex_dev",
-    "scitex-dev>=0.11.7",
+    # skills_click_group + deprecated_alias (group-forwarding help) ship in 0.42.
+    "scitex-dev>=0.42",
 ]
 
 [project.optional-dependencies]
@@ -66,9 +69,34 @@ mcp = [
 pyttsx3 = [
     "pyttsx3",
 ]
+# Local speech-to-text with faster-whisper (CTranslate2); CUDA optional.
+stt = [
+    "faster-whisper>=1.1",
+]
+# Offline speaker identification: pyannote segmentation-3.0 + ERes2Net
+# embeddings through sherpa-onnx (CPU, no Hugging Face token).
+diarize = [
+    "sherpa-onnx>=1.12",
+]
+# Word (.docx) meeting minutes.
+docx = [
+    "python-docx>=1.1",
+]
+# Audio App (_django, scitex.apps) and Web API (_rest, scitex.apis), served
+# by a SciTeX host such as the Hub.
+server = [
+    "django>=4.2",
+    "scitex-sdk[gui]>=0.5.26",
+]
 dev = [
     "elevenlabs",
     "fastmcp>=2.0",
+    "faster-whisper>=1.1",
+    "django>=4.2",
+    "openapi-spec-validator",
+    "python-docx>=1.1",
+    "scitex-sdk[gui]>=0.5.26",
+    "sherpa-onnx>=1.12",
     "huggingface-hub",
     "pytest-asyncio",
     "pytest-cov>=4.0",
@@ -90,10 +118,20 @@ all = [
     "scitex-audio[luxtts]",
     "scitex-audio[mcp]",
     "scitex-audio[pyttsx3]",
+    "scitex-audio[stt]",
+    "scitex-audio[diarize]",
+    "scitex-audio[server]",
+    "scitex-audio[docx]",
 ]
 
 [project.scripts]
 scitex-audio = "scitex_audio._cli:main"
+
+[project.entry-points."scitex.apps"]
+audio = "scitex_audio._django.apps:AudioConfig"
+
+[project.entry-points."scitex.apis"]
+audio = "scitex_audio._rest:PLUGIN"
 
 [project.entry-points."scitex_dev.docs"]
 scitex-audio = "scitex_audio"
@@ -132,6 +170,8 @@ asyncio_mode = "auto"
 addopts = "--cov=scitex_audio --cov-report=term-missing --cov-report=html:tests/coverage"
 markers = [
     "network: end-to-end test that reaches a real network service (e.g. gTTS)",
+    "smoke: fast (<60 s) subprocess-driven CLI happy paths (tests/smoke/)",
+    "e2e: slow end-to-end workflows on real subsystems; run with RUN_E2E=1 (tests/e2e/)",
 ]
 
 [tool.coverage.run]

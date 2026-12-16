@@ -130,6 +130,37 @@ def doctor():
         click.secho(f"FAIL ({e})", fg="red")
 
 
+def registered_tools() -> list[dict]:
+    """Name + one-line description of every tool on the live FastMCP server.
+
+    Read from the server's own registry so the listing can never drift from
+    what ``mcp start`` actually serves. Empty when fastmcp is not installed.
+    """
+    import asyncio
+    import inspect
+
+    from scitex_audio.mcp_server import mcp as server
+
+    if server is None:
+        return []
+    # fastmcp 2.x: get_tools() -> {name: Tool}; 3.x: list_tools() -> [Tool].
+    lister = getattr(server, "get_tools", None) or server.list_tools
+    found = lister()
+    if inspect.isawaitable(found):
+        found = asyncio.run(found)
+    items = found.values() if isinstance(found, dict) else found
+    return sorted(
+        (
+            {
+                "name": t.name,
+                "description": ((t.description or "").strip().splitlines() or [""])[0],
+            }
+            for t in items
+        ),
+        key=lambda d: d["name"],
+    )
+
+
 @mcp.command("list-tools")
 @click.option(
     "-v", "--verbose", count=True, help="Verbosity: -v sig, -vv +desc, -vvv full"
@@ -159,52 +190,14 @@ def list_tools(ctx, verbose, compact, as_json):
     except ImportError:
         import json as json_mod
 
-        tools = [
-            {
-                "name": "audio_speak",
-                "description": "Convert text to speech with fallback",
-            },
-            {
-                "name": "audio_transcribe",
-                "description": "Transcribe an audio file to text via whisper.cpp",
-            },
-            {
-                "name": "audio_available_backends",
-                "description": "List available TTS backends",
-            },
-            {
-                "name": "audio_available_models",
-                "description": "List locally available whisper STT models",
-            },
-            {
-                "name": "audio_check_wsl_audio",
-                "description": "Check WSL audio connectivity",
-            },
-            {
-                "name": "audio_check_local_audio_available",
-                "description": "Check whether local audio playback is usable",
-            },
-            {
-                "name": "audio_stop_speech",
-                "description": "Stop any currently playing speech",
-            },
-            {
-                "name": "audio_generate_bytes",
-                "description": "Generate TTS audio to a file without playing",
-            },
-            {
-                "name": "audio_announce_context",
-                "description": "Announce current directory and branch",
-            },
-            {
-                "name": "audio_skills_list",
-                "description": "List bundled scitex-audio skill pages",
-            },
-            {
-                "name": "audio_skills_get",
-                "description": "Fetch one scitex-audio skill page",
-            },
-        ]
+        tools = registered_tools()
+        if not tools:
+            click.secho(
+                "Error: fastmcp not installed — pip install 'scitex-audio[mcp]'",
+                fg="red",
+                err=True,
+            )
+            sys.exit(1)
         if as_json:
             click.echo(json_mod.dumps({"success": True, "tools": tools}, indent=2))
         else:

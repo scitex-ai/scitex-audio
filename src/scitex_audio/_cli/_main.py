@@ -12,11 +12,14 @@ from scitex_audio import __version__
 
 from ._commands import (
     register_backends,
+    register_diarize,
     register_env,
+    register_gui,
     register_playback,
     register_speak,
     register_stt,
     register_system_deps,
+    register_transcription,
 )
 
 
@@ -55,7 +58,7 @@ def audio(ctx, help_recursive, as_json):
       scitex-audio speak-text "Hello world"
       scitex-audio speak-text "Bonjour" --backend gtts --voice fr
       scitex-audio list-backends         # List available backends
-      scitex-audio check-backends        # Check audio status (WSL)
+      scitex-audio validate-backends     # Validate audio output (WSL)
     """
     if help_recursive:
         from . import print_help_recursive
@@ -92,37 +95,45 @@ def _deprecated_redirect(old: str, new: str):
 
 audio.add_command(_deprecated_redirect("speak", "speak-text"))
 audio.add_command(_deprecated_redirect("backends", "list-backends"))
-audio.add_command(_deprecated_redirect("check", "check-backends"))
+audio.add_command(_deprecated_redirect("check", "validate-backends"))
 audio.add_command(_deprecated_redirect("stop", "stop-playback"))
 audio.add_command(_deprecated_redirect("transcribe", "transcribe-audio"))
 audio.add_command(_deprecated_redirect("env-template", "show-env-template"))
 
 # Register subcommands from focused modules.
 register_speak(audio)
-register_backends(audio)
+_, _validate_backends = register_backends(audio)
 register_playback(audio)
 register_stt(audio)
+register_diarize(audio)
+register_gui(audio)
+register_transcription(audio)
 register_env(audio)
-register_system_deps(audio)
+_dev = register_system_deps(audio)
 
 # Register MCP subgroup from separate module
 from ._mcp_cli import mcp
 
 audio.add_command(mcp)
 
-try:
-    from scitex_dev.cli import docs_click_group
+# Shared scitex-dev primitives (scitex-dev is a core dependency).
+from scitex_dev.cli import docs_click_group, skills_click_group
+from scitex_dev.ecosystem import deprecated_alias
 
-    audio.add_command(docs_click_group(package="scitex-audio"))
-except ImportError:
-    pass
+audio.add_command(docs_click_group(package="scitex-audio"))
 
-try:
-    from scitex_dev.cli import skills_click_group
+# §13: self-maintenance `skills` lives under `dev`; the top-level spelling is
+# a Phase W alias (warn once per shell, then forward) per 11_deprecation.md.
+_dev_skills = skills_click_group(package="scitex-audio")
+_dev.add_command(_dev_skills)
+deprecated_alias(
+    audio, "skills", target=_dev_skills, target_name="dev skills", remove_in="0.5.0"
+)
 
-    audio.add_command(skills_click_group(package="scitex-audio"))
-except ImportError:
-    pass
+# §1f: one checking verb ecosystem-wide (`validate`).
+deprecated_alias(
+    audio, "check-backends", target=_validate_backends, remove_in="0.5.0"
+)
 
 # §1a: install-shell-completion + print-shell-completion (canonical leaves).
 # Vendored drop-in module (``._completion``): stdlib + click only, so shell

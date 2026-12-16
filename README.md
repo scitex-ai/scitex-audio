@@ -1,5 +1,5 @@
 <!-- ---
-!-- Timestamp: 2026-03-14 07:25:51
+!-- Timestamp: 2026-12-17
 !-- Author: ywatanabe
 !-- File: /home/ywatanabe/proj/scitex-audio/README.md
 !-- --- -->
@@ -12,20 +12,22 @@
   </a>
 </p>
 
-<p align="center"><b>Unified text-to-speech with automatic backend fallback</b></p>
+<p align="center"><b>Local meeting transcription with speaker labels, plus text-to-speech with automatic backend fallback</b></p>
 
 <p align="center">
-  <a href="https://scitex-audio.readthedocs.io/">Full Documentation</a> · <code>uv pip install scitex-audio[all]</code>
+  <a href="https://scitex-audio.readthedocs.io/">Full Documentation</a> · <code>uv pip install "scitex-audio[all]"</code>
 </p>
 
 <!-- scitex-badges:start -->
 <p align="center">
   <a href="https://pypi.org/project/scitex-audio/"><img src="https://img.shields.io/pypi/v/scitex-audio?label=pypi" alt="pypi"></a>
   <a href="https://pypi.org/project/scitex-audio/"><img src="https://img.shields.io/pypi/pyversions/scitex-audio?label=python" alt="python"></a>
-  <a href="https://github.com/ywatanabe1989/scitex-audio/actions/workflows/rtd-sphinx-build-on-ubuntu-latest.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-audio/rtd-sphinx-build-on-ubuntu-latest.yml?branch=develop&label=docs" alt="docs"></a>
-  <a href="https://github.com/ywatanabe1989/scitex-audio/actions/workflows/pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-audio/pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml?branch=develop&label=tests" alt="tests"></a>
-  <a href="https://codecov.io/gh/ywatanabe1989/scitex-audio"><img src="https://img.shields.io/codecov/c/github/ywatanabe1989/scitex-audio/develop?label=cov" alt="cov"></a>
+  <a href="https://scitex-audio.readthedocs.io/en/latest/"><img src="https://img.shields.io/readthedocs/scitex-audio?label=docs" alt="docs"></a>
   <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/license-AGPL_v3-blue.svg" alt="License: AGPL v3"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/scitex-ai/scitex-audio/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/scitex-ai/scitex-audio/ci.yml?branch=develop&label=tests" alt="tests"></a>
+  <a href="https://codecov.io/gh/scitex-ai/scitex-audio"><img src="https://img.shields.io/codecov/c/github/scitex-ai/scitex-audio/develop?label=cov" alt="cov"></a>
 </p>
 <!-- scitex-badges:end -->
 
@@ -35,107 +37,136 @@
 
 | # | Problem | Solution |
 |---|---------|----------|
-| 1 | **TTS libraries balkanized** -- ElevenLabs REST + gTTS HTTP + pyttsx3 native each have different APIs, failure modes, voice formats | **`stx.audio.speak(text)`** -- one call; automatic fallback ElevenLabs → LuxTTS → gTTS → pyttsx3 when upstream fails or API key is missing |
-| 2 | **Offline TTS sounds robotic** -- espeak is a pi-era stopgap | **LuxTTS** -- offline 48 kHz voice-cloning on CPU; near-realtime after first-load warmup |
-| 3 | **Scripts can't alert users from a headless session** -- `print` gets lost in logs | **MCP tool `audio_speak`** -- agents and long-running scripts report status audibly to the operator, with desktop notification fallback |
-
-## TTS Backends
-
-| Backend | Quality | Cost | Internet | Offline | Default Speed |
-|---------|---------|------|----------|---------|---------------|
-| **ElevenLabs** | High | Paid | Required | No | 1.2x |
-| **LuxTTS** | High | Free | First download | Yes | 2.0x |
-| **Google TTS** | Good | Free | Required | No | 1.5x |
-| **System TTS** | Basic | Free | No | Yes | 150 wpm |
-
-<p align="center"><sub><b>Table 1.</b> Supported TTS backends. The fallback order (elevenlabs → luxtts → gtts → pyttsx3) ensures the best available quality is always used.</sub></p>
-
-## Installation
-
-Requires Python >= 3.10.
-
-```bash
-pip install scitex-audio
-```
-
-Install with specific backends:
-
-```bash
-pip install scitex-audio[gtts]         # Google TTS
-pip install scitex-audio[pyttsx3]      # System TTS (+ apt install espeak-ng)
-pip install scitex-audio[elevenlabs]   # ElevenLabs
-pip install scitex-audio[luxtts]       # LuxTTS (voice cloning, offline)
-pip install scitex-audio[all]          # Everything
-```
-
-## Architecture
-
-```
-src/scitex_audio/
-├── _engines/            # backend implementations (gtts, pyttsx3, elevenlabs, luxtts)
-├── _cli/                # `scitex-audio` Click CLI
-├── _mcp/                # MCP server entry
-├── _speak.py            # high-level speak() facade
-├── _tts.py              # text-to-speech dispatch
-├── _stt.py              # speech-to-text dispatch
-├── _state_paths.py      # on-disk state layout (~/.scitex/audio/runtime/)
-├── _relay.py            # cross-process audio relay
-├── _cross_process_lock.py # serialize concurrent playback
-├── _env_loader.py       # env-var driven backend selection
-├── _audio_check.py      # local audio sink diagnostics
-└── mcp_server.py        # MCP tool registrations
-```
-
-## Demo
-
-```mermaid
-flowchart LR
-    User[speak text] --> Speak[scitex_audio.speak]
-    Speak --> Sel{backend?}
-    Sel -->|gtts| GTTS[gTTS engine]
-    Sel -->|pyttsx3| Local[pyttsx3 / espeak-ng]
-    Sel -->|elevenlabs| EL[ElevenLabs API]
-    Sel -->|luxtts| Lux[LuxTTS offline clone]
-    GTTS & Local & EL & Lux --> Relay[cross-process relay] --> Audio[(speaker / .mp3)]
-```
+| 1 | **Meeting audio** has to go to a cloud service before anyone knows who said what, and Whisper can loop on long recordings | **`scitex-audio transcribe-audio`** -- faster-whisper or whisper.cpp plus sherpa-onnx speaker labels, all local; every transcript is checked for repetition loops |
+| 2 | **TTS libraries** each have their own API, failure modes and voice formats | **`scitex_audio.speak(text)`** -- one call; falls back ElevenLabs → LuxTTS → gTTS → pyttsx3 when a backend fails or a key is missing |
+| 3 | **Headless agents** cannot be heard: `print` gets lost in logs | **MCP tools** (`audio_speak`, `audio_submit_transcription`, …) -- agents speak and transcribe through the same server, with a relay for remote hosts |
 
 ## Quick Start
+
+### Transcription: a recording → text with speakers
+
+```bash
+pip install "scitex-audio[stt,diarize,docx]"     # ffmpeg must also be on PATH
+
+scitex-audio transcribe-audio meeting.mp3 -b faster-whisper --speakers 4 --out out/ --minutes md
+```
+
+Everything runs on your machine; no audio is uploaded. The first run downloads
+the Whisper model (`large-v3-turbo` by default; `-m tiny` for a quick test) and
+the speaker models (~45 MB). You get, in `out/` (mode 0600):
+
+| File | Content |
+|------|---------|
+| `meeting.txt` | one line per segment: time, speaker, speaker confidence, text |
+| `meeting.srt` | subtitles |
+| `meeting.json` | segments, top-k speaker posteriors, quality report |
+| `meeting.md` | minutes: duration, talk time per speaker, one paragraph per turn (`--minutes docx` gives Word) |
+
+```text
+[00:01:23] 人A(0.82): では、本日の議題から始めます。
+[00:01:31] 人B(0.97): 先週の測定結果を共有します。
+[00:01:40] 人A(0.55?): はい、お願いします。
+```
+
+`人A(0.82)` is the most likely speaker and its posterior; `?` marks a value
+below 0.6. Use `--labels en` for `Speaker A`, `-l en` (or `-l auto`) for
+non-Japanese audio. Exit code 3 means the repetition-loop guard fired.
+
+### Naming the speakers
+
+Speaker names are stored on a managed job, so submit the recording as one:
+
+```bash
+scitex-audio transcription submit meeting.mp3 --speakers 4 --title "Weekly meeting"
+scitex-audio transcription list                          # job ids, newest first
+scitex-audio transcription rename-speakers JOB 人A=渡辺 人B=新井
+scitex-audio transcription export JOB --format docx -o minutes.docx
+scitex-audio transcription show JOB --format txt         # [00:01:23] 渡辺(0.82): …
+```
+
+### Text-to-speech
 
 ```python
 from scitex_audio import speak, available_backends
 
-# Check what's available
-print(available_backends())  # e.g., ['gtts', 'pyttsx3']
-
-# Speak with auto-selected backend
-speak("Hello from SciTeX Audio!")
-
-# Choose a specific backend
+print(available_backends())                         # e.g. ['gtts', 'pyttsx3']
+speak("Hello from SciTeX Audio!")                    # best available backend
 speak("Bonjour", backend="gtts", voice="fr")
-
-# Save without playing
 speak("Save this", output_path="output.mp3", play=False)
 ```
 
-## Four Interfaces
+## Installation
 
-<details open>
-<summary><strong>Python API</strong></summary>
+```bash
+uv pip install "scitex-audio[all]"
+```
+
+Requires Python >= 3.10. `ffmpeg` must be on PATH for transcription.
+
+<details>
+<summary><b>Per-feature extras</b></summary>
+
+<br>
+
+```bash
+pip install scitex-audio                    # core (pyttsx3/gTTS need their extras)
+pip install "scitex-audio[stt]"             # faster-whisper transcription
+pip install "scitex-audio[diarize]"         # sherpa-onnx speaker labels (CPU)
+pip install "scitex-audio[docx]"            # Word minutes
+pip install "scitex-audio[mcp]"             # MCP server (fastmcp)
+pip install "scitex-audio[server]"          # Audio App + Web API (Django, scitex-sdk)
+pip install "scitex-audio[gtts]"            # Google TTS
+pip install "scitex-audio[pyttsx3]"         # System TTS (+ apt install espeak-ng)
+pip install "scitex-audio[elevenlabs]"      # ElevenLabs
+pip install "scitex-audio[luxtts]"          # LuxTTS (voice cloning, offline)
+```
+
+whisper.cpp (`-b whisper.cpp`, the default backend of `transcribe-audio`) is a
+separate binary plus GGML model; see `scitex-audio dev skills get 01_installation`.
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph In[Interfaces]
+        CLI[scitex-audio CLI]
+        PY[Python API]
+        MCP[MCP server]
+        REST["Web API /api/v1/audio/"]
+    end
+    CLI & PY & MCP & REST --> Jobs[TranscriptionJobs<br/>queue, resume, names]
+    Jobs --> STT[faster-whisper / whisper.cpp]
+    STT --> Guard[loop guard]
+    Guard --> Dia[sherpa-onnx speakers<br/>top-k posteriors]
+    Dia --> Out[(txt / srt / json / md / docx)]
+    CLI & PY & MCP --> Speak[speak]
+    Speak --> Sel{backend}
+    Sel --> TTS[ElevenLabs / LuxTTS / gTTS / pyttsx3]
+    TTS --> Relay[relay :31293] --> Spk[(speakers / .mp3)]
+```
+
+<p align="center"><sub><b>Figure 1.</b> Two pipelines behind one set of interfaces: transcription jobs (left to right, top) and text-to-speech with backend fallback and an optional relay to a machine with speakers (bottom).</sub></p>
+
+## Five Interfaces
+
+<details>
+<summary><strong>Python API ⭐⭐⭐</strong></summary>
 
 <br>
 
 ```python
-import scitex_audio
+import scitex_audio as sa
 
-scitex_audio.speak("Hello!")                         # auto backend
-scitex_audio.speak("Fast", backend="gtts", speed=1.5)
-scitex_audio.available_backends()                    # list backends
-scitex_audio.check_wsl_audio()                       # WSL audio status
-scitex_audio.generate_bytes("As bytes")              # raw MP3 bytes
-scitex_audio.stop_speech()                           # kill playback
+tr = sa.transcribe_and_diarize("meeting.mp3", num_speakers=4, language="ja")
+sa.save_transcript(tr, "out/")       # txt / srt / json
+tr.quality                           # segments, unique ratio, chars/min, loop status
 
-tts = scitex_audio.get_tts("gtts")                   # get engine
-tts.speak("With engine", voice="fr")
+sa.speak("Hello!")                   # auto backend
+sa.available_backends()              # list TTS backends
+sa.check_wsl_audio()                 # WSL audio status
+sa.stop_speech()                     # kill playback
 ```
 
 > **[Full API reference](https://scitex-audio.readthedocs.io/en/latest/api/scitex_audio.html)**
@@ -143,159 +174,136 @@ tts.speak("With engine", voice="fr")
 </details>
 
 <details>
-<summary><strong>CLI Commands</strong></summary>
+<summary><strong>CLI Commands ⭐⭐⭐</strong></summary>
 
 <br>
 
 ```bash
-scitex-audio --help-recursive             # Show all commands
-scitex-audio speak-text "Hello world"     # Speak text (non-deprecated)
+scitex-audio --help-recursive                 # every command
+scitex-audio transcribe-audio meeting.mp3 -b faster-whisper -s 4 -o out/
+scitex-audio transcribe-audio recordings/ -b faster-whisper -s 4 -o out/ --minutes md
+scitex-audio diarize-audio meeting.mp3 --speakers 4
+scitex-audio transcription submit meeting.mp3 --speakers 4
+scitex-audio speak-text "Hello world"
 scitex-audio speak-text "Bonjour" -b gtts -v fr
-scitex-audio list-backends                # List backends
-scitex-audio check-backends               # Audio status (WSL)
-scitex-audio stop-playback                # Stop playback
-scitex-audio relay --port 31293           # Start relay server
-scitex-audio list-python-apis             # List Python API tree
-scitex-audio mcp list-tools               # List MCP tools
+scitex-audio list-backends                    # TTS backends
+scitex-audio validate-backends                # audio output status (WSL)
+scitex-audio stop-playback
+scitex-audio relay --port 31293               # relay server
+scitex-audio gui open --working-dir ~/meetings
+scitex-audio mcp list-tools
 ```
 
-> **[Full CLI reference](https://scitex-audio.readthedocs.io/en/latest/quickstart.html)**
+`check-backends` and the top-level `skills` group still work as deprecated
+aliases of `validate-backends` and `dev skills` until v0.5.0.
+
+> **[Full CLI reference](https://scitex-audio.readthedocs.io/en/latest/quickstart.html)** · run `scitex-audio --help-recursive` for the live tree.
 
 </details>
 
 <details>
-<summary><strong>Speech-to-Text (whisper.cpp)</strong></summary>
+<summary><strong>MCP Server ⭐⭐</strong></summary>
 
 <br>
 
-Transcribe audio files using whisper.cpp. The binary and models are auto-detected
-from common locations (`~/.emacs.d/.cache/whisper.cpp/`, `$PATH`, or
-`SCITEX_AUDIO_WHISPER_CLI` / `SCITEX_AUDIO_WHISPER_MODEL`).
-Both overrides are file paths; the model variable names a GGML `.bin` file,
-not a model size. See the bundled setup guide with
-`scitex-audio skills get 01_installation`. Python extras do not install
-whisper.cpp or model weights. Use `--language auto` for explicit detection;
-failed transcription exits nonzero even with `--json`.
+Install the server extra, then register the stdio server.
 
 ```bash
-scitex-audio transcribe-audio recording.wav             # Japanese by default
-scitex-audio transcribe-audio call.wav -l en -m base    # specify language + model
-scitex-audio transcribe-audio meeting.mp3 --json        # machine-readable output
+pip install "scitex-audio[mcp,stt,diarize]"
+claude mcp add scitex-audio -- scitex-audio mcp start     # Claude Code
 ```
 
-```python
-from scitex_audio import transcribe, available_models
-
-result = transcribe("recording.wav", model="base")
-print(result["text"])   # transcribed text
-print(result["segments"])  # timestamped segments
-```
-
-</details>
-
-<details>
-
-<details>
-<summary><strong>MCP Server — for AI Agents</strong></summary>
-
-<br>
-
-AI agents can speak through the MCP protocol for notifications and accessibility. The agent generates text, the MCP server synthesizes speech on the host machine, and audio plays through the user's local speakers — even when the agent runs on a remote server (via the [relay](#remote-audio-relay) on port `31293`).
-
-| Tool | Description |
-|------|-------------|
-| `audio_speak` | Convert text to speech with backend fallback |
-| `audio_generate_bytes` | Generate TTS audio to file without playing |
-| `audio_available_backends` | List available TTS backends and status |
-| `audio_check_local_audio_available` | Check PulseAudio sink state (RUNNING/SUSPENDED) |
-| `audio_stop_speech` | Stop any currently playing speech |
-| `audio_announce_context` | Announce current directory and git branch |
-| `audio_transcribe` | Speech-to-text via whisper.cpp |
-| `audio_available_models` | Show installed whisper models + CLI status |
-
-<sub><b>Table 2.</b> MCP tools available for AI-assisted audio. All tools accept JSON parameters and return JSON results.</sub>
-
-#### Claude Code Setup
-
-Add `.mcp.json` to your project root. Use `SCITEX_AUDIO_ENV_SRC` to load all configuration from a `.src` file — this keeps `.mcp.json` static across environments:
+For Claude Desktop (`claude_desktop_config.json`) or a project `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "scitex-audio": {
       "command": "scitex-audio",
-      "args": ["mcp", "start"],
-      "env": {
-        "SCITEX_AUDIO_ENV_SRC": "${SCITEX_AUDIO_ENV_SRC}"
-      }
+      "args": ["mcp", "start"]
     }
   }
 }
 ```
 
-Then switch environments via your shell profile:
+Example calls an agent makes:
 
-```bash
-# Local machine (has speakers)
-export SCITEX_AUDIO_ENV_SRC=~/.scitex/audio/local.src
+```text
+audio_submit_transcription(path="/data/meeting.mp3", num_speakers=4, language="ja")
+→ {"success": true, "jobs": [{"id": "3f2a…", "state": "queued", "progress": 0.0, …}]}
 
-# Remote server (no speakers, uses relay)
-export SCITEX_AUDIO_ENV_SRC=~/.scitex/audio/remote.src
+audio_get_transcription(job_id="3f2a…", format="txt")
+→ {"success": true, "job": {"state": "done", "progress": 1.0, "speakers": […],
+   "result": "[00:01:23] 人A(0.82): では、本日の議題から始めます。\n…"}}
+
+audio_rename_speakers(job_id="3f2a…", names={"人A": "渡辺", "人B": "新井"})
 ```
 
-Generate a template `.src` file:
+| Tool | Description |
+|------|-------------|
+| `audio_submit_transcription` / `audio_get_transcription` | Background transcription job; poll until `done` |
+| `audio_list_transcriptions` / `audio_resume_transcription` / `audio_delete_transcription` | Manage jobs |
+| `audio_rename_speakers` / `audio_save_minutes` / `audio_export_transcription` | Speaker names, minutes, exports |
+| `audio_transcribe_and_diarize` / `audio_diarize` / `audio_transcribe` | One-shot transcription / speaker turns |
+| `audio_speak` / `audio_generate_bytes` / `audio_stop_speech` | Text-to-speech |
+| `audio_available_backends` / `audio_available_models` | What is installed |
+| `audio_check_local_audio_available` / `audio_check_wsl_audio` | Local audio sink state |
+| `audio_announce_context` | Speak the current directory and git branch |
+| `audio_skills_list` / `audio_skills_get` | Bundled skill pages |
 
-```bash
-scitex-audio env-template -o ~/.scitex/audio/local.src
-```
+<sub><b>Table 1.</b> MCP tools (`scitex-audio mcp list-tools` prints the live registry). All tools take JSON parameters and return JSON.</sub>
 
-Example `local.src`:
+For speech on a remote host, set `SCITEX_AUDIO_ENV_SRC` in the server's `env`
+to a `.src` file (template: `scitex-audio show-env-template -o ~/.scitex/audio/local.src`)
+and see [Remote Audio Relay](#remote-audio-relay).
 
-```bash
-export SCITEX_AUDIO_MODE=local
-export SCITEX_AUDIO_RELAY_PORT=31293
-export SCITEX_AUDIO_ELEVENLABS_API_KEY="your-key-here"
-```
-
-Example `remote.src`:
-
-```bash
-export SCITEX_AUDIO_MODE=remote
-export SCITEX_AUDIO_RELAY_PORT=31293
-export SCITEX_AUDIO_ELEVENLABS_API_KEY="your-key-here"
-```
-
-Or install globally:
-
-```bash
-scitex-audio mcp install
-```
-
-> **[Full MCP specification](https://scitex-audio.readthedocs.io/en/latest/api/scitex_audio._mcp.html)**
+> **[Full MCP specification](https://scitex-audio.readthedocs.io/en/latest/api/scitex_audio._mcp.html)** · run `scitex-audio mcp list-tools` for the live registry.
 
 </details>
 
 <details>
-<summary><strong>Skills</strong></summary>
+<summary><strong>Skills ⭐</strong></summary>
 
 <br>
 
-Skills provide workflow-oriented guides that AI agents query to discover capabilities and usage patterns.
+Workflow-oriented guides that AI agents query to discover capabilities.
 
 ```bash
-scitex-audio skills list              # List available skill pages
-scitex-audio skills get SKILL         # Show main skill page
-scitex-dev skills export --package scitex-audio  # Export to Claude Code
+scitex-audio dev skills list                                  # skill pages
+scitex-audio dev skills get 16_transcription-and-speakers     # one page
+scitex-audio dev skills install                               # export to ~/.claude/skills/scitex/
 ```
 
-| Skill | Content |
-|-------|---------|
-| `quick-start` | Basic usage, first call, return values |
-| `available-backends` | All TTS backends, capabilities, install commands |
-| `smart-routing` | Auto/local/remote modes, relay server, SSH tunneling |
-| `cli-commands` | Complete CLI reference |
-| `mcp-tools-for-ai-agents` | MCP tools and installation |
-| `common-workflows` | Notification patterns, multi-backend, save audio |
+> **[Full skills directory](https://github.com/scitex-ai/scitex-audio/tree/develop/src/scitex_audio/_skills/scitex-audio)**
+
+</details>
+
+<details>
+<summary><strong>HTTP (Web API and Audio App) ⭐</strong></summary>
+
+<br>
+
+With `pip install "scitex-audio[server,stt,diarize]"`, a SciTeX host such as
+the Hub serves the **Audio App** at `/apps/audio/` and the **Web API** at
+`/api/v1/audio/transcriptions/…`. Every call is project-scoped
+(`project=owner/slug`; `audio` is a path inside the project). `submit`
+answers 202 with a job; poll `get`.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" \
+  -d project=me/survey -d audio=rec/meeting.mp3 -d num_speakers=4 -d language=ja \
+  https://scitex.ai/api/v1/audio/transcriptions/submit
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://scitex.ai/api/v1/audio/transcriptions/<id>?project=me/survey&format=txt"
+```
+
+Without a host, `scitex-audio gui open --working-dir ~/meetings` (or
+`gui serve` in the foreground) runs the Audio App on `127.0.0.1:31302`; each
+subfolder of the working directory is a project (`~/meetings/seri/rec.mp3` →
+project `seri`). Upload from the page, or submit with the CLI / MCP; the local
+`/api/v1/audio/` read operations work as above, e.g.
+`curl "http://127.0.0.1:31302/api/v1/audio/transcriptions?project=seri"`.
+See `scitex-audio dev skills get 06_http-api`.
 
 </details>
 
@@ -306,31 +314,26 @@ scitex-dev skills export --package scitex-audio  # Export to Claude Code
 
 When agents run on remote servers (NAS, cloud, HPC), they have no speakers. The **relay server** solves this: the local machine (with speakers) runs a lightweight HTTP server, and the remote agent sends speech requests over an SSH tunnel.
 
-### Architecture
-
-```
-Remote Server (NAS/Cloud)          Local Machine (has speakers)
-┌─────────────────────┐            ┌──────────────────────┐
-│ AI Agent            │            │ Relay Server         │
-│   speak("Hello")    │            │   scitex-audio relay │
-│     ↓               │            │     ↓                │
-│ POST /speak ────────┼── SSH ─────┼→ TTS engine          │
-│   (port 31293)      │  tunnel    │     ↓                │
-│                     │            │   🔊 Speakers        │
-└─────────────────────┘            └──────────────────────┘
+```mermaid
+flowchart LR
+    subgraph Remote[Remote server]
+        Agent["AI agent: speak('Hello')"]
+    end
+    subgraph Local[Local machine with speakers]
+        Relay[scitex-audio relay :31293] --> Engine[TTS engine] --> Spk[(speakers)]
+    end
+    Agent -->|POST /speak over SSH RemoteForward 31293| Relay
 ```
 
-### Setup
+<p align="center"><sub><b>Figure 2.</b> Speech from a remote agent reaches local speakers through the relay and an SSH tunnel.</sub></p>
 
-**Step 1: Start relay on local machine (has speakers)**
+**Step 1: Start the relay on the local machine (has speakers)**
 
 ```bash
 scitex-audio relay --port 31293
 ```
 
-**Step 2: SSH tunnel from local to remote**
-
-Add to your `~/.ssh/config`:
+**Step 2: SSH tunnel from local to remote** — add to `~/.ssh/config`:
 
 ```ssh-config
 Host my-server
@@ -339,11 +342,7 @@ Host my-server
   RemoteForward 31293 127.0.0.1:31293   # Audio relay
 ```
 
-Then connect: `ssh my-server`. The tunnel maps remote port 31293 back to your local relay.
-
-**Step 3: Configure remote environment**
-
-On the remote server, set:
+**Step 3: Configure the remote environment**
 
 ```bash
 export SCITEX_AUDIO_MODE=remote
@@ -351,52 +350,22 @@ export SCITEX_AUDIO_RELAY_PORT=31293
 # URL is auto-detected from the tunnel (localhost:31293)
 ```
 
-Now `speak("Hello")` on the remote server plays audio on your local speakers.
-
-### Relay Endpoints
-
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/speak` | POST | Play TTS (`{"text": "...", "backend": "gtts"}`) |
 | `/health` | GET | Health check (returns `{"status": "ok"}`) |
 | `/list_backends` | GET | List available backends |
 
-### Auto-Start Relay (Shell Profile)
+<sub><b>Table 2.</b> Relay endpoints.</sub>
 
-Add to your shell profile (e.g., `~/.bashrc`) on the **local machine** (the one with speakers):
+To start the relay with every local shell, add to `~/.bashrc` on the machine with speakers:
 
 ```bash
 export SCITEX_AUDIO_RELAY_PORT=31293
 export SCITEX_AUDIO_MODE=local
-
-_audio_health_ok() {
-    local port="${SCITEX_AUDIO_RELAY_PORT:-31293}"
-    curl -sf --connect-timeout 2 "http://localhost:$port/health" >/dev/null 2>&1
-}
-
-_start_audio_relay() {
-    local port="${SCITEX_AUDIO_RELAY_PORT:-31293}"
-
-    # Already healthy -> skip
-    _audio_health_ok && return
-
-    # Start relay in background
-    scitex-audio relay --port "$port" --force &>/dev/null &
-    disown
-}
-
-_start_audio_relay
+curl -sf --connect-timeout 2 "http://localhost:$SCITEX_AUDIO_RELAY_PORT/health" >/dev/null 2>&1 \
+  || { scitex-audio relay --port "$SCITEX_AUDIO_RELAY_PORT" --force &>/dev/null & disown; }
 ```
-
-On the **remote server** (NAS, cloud, HPC), add to the shell profile:
-
-```bash
-export SCITEX_AUDIO_RELAY_PORT=31293
-export SCITEX_AUDIO_MODE=remote
-# Relay URL is auto-detected from the SSH RemoteForward tunnel
-```
-
-With this setup, every SSH session automatically has audio routed back to your speakers. AI agents (Claude Code, etc.) running on the remote server call `speak()` and the audio plays locally.
 
 </details>
 
@@ -415,18 +384,37 @@ With this setup, every SSH session automatically has audio routed back to your s
 | `SCITEX_AUDIO_PORT` | `31293` | Relay/MCP server port |
 | `SCITEX_AUDIO_ENV_SRC` | *(none)* | Path to `.src` file or directory for env loading |
 | `SCITEX_AUDIO_ELEVENLABS_API_KEY` | *(none)* | ElevenLabs API key |
+| `SCITEX_AUDIO_TRANSCRIPTION_DIR` | `~/.scitex/audio/runtime/transcriptions/` | Job folder for `transcription …` and MCP jobs |
+| `SCITEX_AUDIO_STT_TIMEOUT` | `120` | whisper.cpp time limit in seconds (`0` = none) |
 | `SCITEX_DIR` | `~/.scitex` | Base SciTeX data directory |
 | `SCITEX_CLOUD` | *(none)* | Set to `true` for browser relay mode (OSC escape) |
 
 <p align="center"><sub><b>Table 3.</b> Environment variables. Port 31293 encodes "sa-i-te-ku-su" (サイテクス) in Japanese phone keypad mapping.</sub></p>
 
-### Mode Resolution
-
-- **`auto`** (default): Checks local audio availability. If suspended/unavailable and relay URL detected, routes to relay. Otherwise uses local.
-- **`local`**: Always use local TTS engine and speakers.
-- **`remote`**: Always send speech to relay server. Fails if relay unreachable.
+- **`auto`** (default): checks local audio availability; if suspended/unavailable and a relay URL is detected, routes to the relay, otherwise plays locally.
+- **`local`**: always use the local TTS engine and speakers.
+- **`remote`**: always send speech to the relay; fails if the relay is unreachable.
 
 </details>
+
+## SciTeX Ecosystem
+
+```mermaid
+flowchart LR
+    dev["scitex-dev"] -->|skills / docs CLI primitives,<br/>deprecation helper, audits| audio["<b>scitex-audio</b>"]
+    sdk["scitex-sdk"] -->|app + Web API contract<br/>scitex.apps / scitex.apis| audio
+    audio -->|Audio App, /api/v1/audio/,<br/>hosted MCP| hub["SciTeX Hub"]
+    audio -->|speak backend| notif["scitex-notification"]
+    audio -->|scitex.audio| umbrella["scitex (umbrella)"]
+```
+
+<p align="center"><sub><b>Figure 3.</b> scitex-audio and the packages it is most often used with.</sub></p>
+
+- **scitex-dev** provides the shared `dev skills` / `docs` CLI groups, the deprecation helper, and the audits this repository runs in CI.
+- **scitex-sdk** defines the app and Web API contract; scitex-audio declares its Audio App (`scitex.apps`) and operations (`scitex.apis`) through it.
+- **SciTeX Hub** hosts the Audio App and `/api/v1/audio/` per project, with auth and scopes handled by the host.
+- **scitex-notification** uses `scitex_audio.speak` as its audio notification backend.
+- **scitex** exposes this package as `scitex.audio` and `scitex audio …`.
 
 ## Part of SciTeX
 
@@ -448,6 +436,7 @@ The SciTeX system follows the Four Freedoms for Research below, inspired by [the
 ## Acknowledgements
 
 - [LuxTTS](https://github.com/ysharma3501/LuxTTS) — open-source, offline TTS engine with voice cloning support
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — local speech recognition and speaker diarization
 
 ---
 

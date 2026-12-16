@@ -28,10 +28,19 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
-__all__ = ["transcribe", "find_whisper_cli", "find_whisper_model"]
+__all__ = [
+    "transcribe",
+    "find_whisper_cli",
+    "find_whisper_model",
+    "resolve_stt_timeout",
+]
 
 # Default model — tiny is fast enough for interactive use
 DEFAULT_MODEL = "tiny"
+
+# Default whisper-cli wall-clock limit (seconds). Long recordings need more:
+# pass ``timeout=`` or set SCITEX_AUDIO_STT_TIMEOUT; 0 or less = no limit.
+DEFAULT_TIMEOUT = 120.0
 
 # Model search directories
 _MODEL_DIRS = [
@@ -122,7 +131,33 @@ def available_models() -> list[str]:
     return sorted(models)
 
 
-def _convert_to_wav(input_path: str, output_path: str) -> None:
+def resolve_stt_timeout(timeout: Optional[float] = None) -> Optional[float]:
+    """Resolve the whisper-cli timeout in seconds.
+
+    Precedence: explicit ``timeout`` -> ``SCITEX_AUDIO_STT_TIMEOUT`` ->
+    :data:`DEFAULT_TIMEOUT` (120 s). A value <= 0 means no limit (None).
+
+    Raises
+    ------
+        ValueError: If the environment variable is not a number.
+    """
+    if timeout is None:
+        env = os.environ.get("SCITEX_AUDIO_STT_TIMEOUT")
+        if env:
+            try:
+                timeout = float(env)
+            except ValueError as e:
+                raise ValueError(
+                    f"SCITEX_AUDIO_STT_TIMEOUT must be a number of seconds, got {env!r}"
+                ) from e
+        else:
+            timeout = DEFAULT_TIMEOUT
+    return None if timeout <= 0 else float(timeout)
+
+
+def _convert_to_wav(
+    input_path: str, output_path: str, timeout: Optional[float] = 30
+) -> None:
     """Convert audio file to WAV format using ffmpeg.
 
     Args:
@@ -138,10 +173,11 @@ def _convert_to_wav(input_path: str, output_path: str) -> None:
         raise RuntimeError("ffmpeg not found. Install with: sudo apt install ffmpeg")
 
     result = subprocess.run(
-        [ffmpeg, "-y", "-i", input_path, output_path],
+        # whisper.cpp expects 16 kHz mono PCM
+        [ffmpeg, "-y", "-i", input_path, "-ar", "16000", "-ac", "1", output_path],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=timeout,
     )
     if result.returncode != 0:
         raise RuntimeError(f"ffmpeg conversion failed: {result.stderr}")
@@ -180,6 +216,7 @@ def transcribe(
     model: str = DEFAULT_MODEL,
     whisper_cli: Optional[str] = None,
     model_path: Optional[str] = None,
+    timeout: Optional[float] = None,
 ) -> dict:
     """Transcribe audio file to text using whisper.cpp.
 
@@ -189,12 +226,17 @@ def transcribe(
         model: Whisper model name (tiny, base, small, medium, large-v3-turbo).
         whisper_cli: Override path to whisper-cli binary.
         model_path: Override path to model file.
+        timeout: Seconds before whisper-cli (and the ffmpeg conversion) is
+            killed. None -> SCITEX_AUDIO_STT_TIMEOUT -> 120; <= 0 disables
+            the limit (needed for long meeting recordings).
 
     Returns
     -------
-        Dict with keys: success, text, segments, language, model, audio_path.
+        Dict with keys: success, text, segments, language, model, audio_path,
+        quality (hallucination-loop report, see ``assess_quality``).
     """
     audio_path = str(Path(audio_path).resolve())
+    limit = resolve_stt_timeout(timeout)
 
     # Find whisper-cli
     cli = whisper_cli or find_whisper_cli()
@@ -204,7 +246,7 @@ def transcribe(
             "error": (
                 "whisper-cli not found. Install whisper.cpp separately and set "
                 "SCITEX_AUDIO_WHISPER_CLI to its executable file path. "
-                "Setup: scitex-audio skills get 01_installation"
+                "Setup: scitex-audio dev skills get 01_installation"
             ),
         }
 
@@ -216,7 +258,7 @@ def transcribe(
             "error": (
                 f"Whisper model '{model}' not found. Download a matching GGML "
                 "model and set SCITEX_AUDIO_WHISPER_MODEL to its .bin file path. "
-                "Setup: scitex-audio skills get 01_installation"
+                "Setup: scitex-audio dev skills get 01_installation"
             ),
         }
 
@@ -228,10 +270,14 @@ def transcribe(
         os.close(fd)
         wav_path = tmp_wav
         try:
-            _convert_to_wav(audio_path, wav_path)
-        except RuntimeError as e:
+            _convert_to_wav(
+                audio_path, wav_path, None if limit is None else max(30.0, limit)
+            )
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
             if tmp_wav:
                 _safe_unlink(tmp_wav)
+            if isinstance(e, subprocess.TimeoutExpired):
+                return {"success": False, "error": f"ffmpeg conversion timed out: {e}"}
             return {"success": False, "error": str(e)}
 
     try:
@@ -245,7 +291,7 @@ def transcribe(
             cmd,
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=limit,
         )
 
         if result.returncode != 0:
@@ -257,6 +303,13 @@ def transcribe(
         # Parse output
         segments = _parse_whisper_output(result.stdout)
         full_text = " ".join(s["text"] for s in segments)
+        from ._transcription._quality import assess_quality
+
+        # Duration approximated by the last segment end (no second decode).
+        quality = assess_quality(
+            [s["text"] for s in segments],
+            _hms_seconds(segments[-1]["end"]) if segments else 0.0,
+        )
 
         return {
             "success": True,
@@ -265,16 +318,25 @@ def transcribe(
             "language": language,
             "model": model,
             "audio_path": audio_path,
+            "quality": quality,
         }
 
     except subprocess.TimeoutExpired:
         return {
             "success": False,
-            "error": "Transcription timed out (120s limit)",
+            "error": (
+                f"Transcription timed out ({limit:g}s limit); pass timeout= "
+                "or set SCITEX_AUDIO_STT_TIMEOUT (0 = no limit)"
+            ),
         }
     finally:
         if tmp_wav:
             _safe_unlink(tmp_wav)
+
+
+def _hms_seconds(ts: str) -> float:
+    h, m, sec = ts.split(":")
+    return int(h) * 3600 + int(m) * 60 + float(sec)
 
 
 def _safe_unlink(path: str) -> None:

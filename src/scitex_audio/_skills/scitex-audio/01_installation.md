@@ -77,8 +77,8 @@ distro lacks them. On WSL, run a relay on the Windows host (see
 ## Verify
 
 ```bash
-scitex-audio backends                       # list available TTS backends
-scitex-audio check                          # diagnose audio output
+scitex-audio list-backends                       # list available TTS backends
+scitex-audio validate-backends                   # diagnose audio output
 scitex-audio speak-text "hello world"
 python -c "import scitex_audio; print(scitex_audio.__version__)"
 ```

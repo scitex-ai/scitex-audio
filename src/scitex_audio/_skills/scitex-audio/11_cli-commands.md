@@ -46,10 +46,10 @@ Examples:
 
 Output shows fallback order with available/not-installed status.
 
-## check — check audio status (especially for WSL)
+## validate-backends — validate audio output (especially for WSL)
 
 ```bash
-scitex-audio check [--json]
+scitex-audio validate-backends [--json]
 
 Checks:
   - WSL detection
@@ -58,8 +58,8 @@ Checks:
   - Windows fallback availability
 
 Examples:
-  scitex-audio check
-  scitex-audio check --json
+  scitex-audio validate-backends
+  scitex-audio validate-backends --json
 ```
 
 ## stop — stop currently playing speech
@@ -126,11 +126,11 @@ scitex-audio mcp list-tools -v   # with signatures
 scitex-audio mcp installation    # show Claude Code config JSON
 ```
 
-## skills — browse skill pages
+## dev skills — browse skill pages
 
 ```bash
-scitex-audio skills list          # list available skill pages
-scitex-audio skills get SKILL     # get specific skill page content
+scitex-audio dev skills list          # list available skill pages
+scitex-audio dev skills get SKILL     # get specific skill page content
 ```
 
 ## list-python-apis — list Python API
