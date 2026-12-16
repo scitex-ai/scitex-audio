@@ -10,6 +10,11 @@ Backends (fallback order):
     - gtts: Google TTS (free, requires internet, speed=1.5)
     - pyttsx3: System TTS (offline, free, uses espeak/SAPI5)
 
+Speech-to-text + speaker identification (local only):
+    from scitex_audio import transcribe_and_diarize, save_transcript
+    tr = transcribe_and_diarize("meeting.mp3", num_speakers=4, language="ja")
+    save_transcript(tr, "out/")          # txt / srt / json
+
 Usage:
     from scitex_audio import speak
     speak("Hello, world!")
@@ -98,6 +103,32 @@ def check_wsl_audio() -> dict:
 from ._audio_check import check_local_audio_available
 from ._env_registry import generate_template as generate_env_template
 from ._stt import available_models, find_whisper_cli, find_whisper_model, transcribe
+from ._transcription import (
+    Diarization,
+    Segment,
+    SpeakerTurn,
+    Transcript,
+    TranscriptionJobs,
+    TranscriptQualityError,
+    apply_speaker_names,
+    delete_transcription,
+    diarize,
+    ensure_diarization_models,
+    export_transcription,
+    format_minutes,
+    format_transcript,
+    get_transcription,
+    list_transcriptions,
+    merge_diarization,
+    rename_speakers,
+    resume_transcription,
+    save_minutes,
+    save_transcript,
+    submit_transcription,
+    transcribe_and_diarize,
+    transcribe_audio,
+    transcribe_folder,
+)
 from ._tts import TTS
 
 __all__ = [
@@ -125,6 +156,32 @@ __all__ = [
     "find_whisper_cli",
     "find_whisper_model",
     "available_models",
+    # Transcription + speaker identification (faster-whisper / sherpa-onnx)
+    "transcribe_audio",
+    "diarize",
+    "merge_diarization",
+    "transcribe_and_diarize",
+    "format_transcript",
+    "save_transcript",
+    "ensure_diarization_models",
+    "Transcript",
+    "Segment",
+    "SpeakerTurn",
+    "Diarization",
+    "TranscriptQualityError",
+    "TranscriptionJobs",
+    "transcribe_folder",
+    "apply_speaker_names",
+    "format_minutes",
+    "save_minutes",
+    # Managed jobs (same operations as REST / CLI `transcription` / MCP)
+    "submit_transcription",
+    "get_transcription",
+    "list_transcriptions",
+    "rename_speakers",
+    "export_transcription",
+    "resume_transcription",
+    "delete_transcription",
 ]
 
 FALLBACK_ORDER = ["elevenlabs", "luxtts", "gtts", "pyttsx3"]
