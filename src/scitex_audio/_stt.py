@@ -38,7 +38,13 @@ _MODEL_DIRS = [
     Path.home() / ".emacs.d" / ".cache" / "whisper.cpp" / "models",
     Path.home() / ".local" / "share" / "whisper-cli",
     Path.home() / ".local" / "share" / "whisper.cpp" / "models",
+    Path.home() / ".cache" / "whisper.cpp" / "models",
 ]
+
+# Text context carried between 30 s windows (whisper-cli -mc). The CLI default
+# (-1, all) lets one misheard sentence repeat for the rest of a long recording;
+# 0 decodes each window independently. Override with SCITEX_AUDIO_STT_MAX_CONTEXT.
+DEFAULT_MAX_CONTEXT = 0
 
 # whisper-cli search paths
 _CLI_PATHS = [
@@ -180,6 +186,7 @@ def transcribe(
     model: str = DEFAULT_MODEL,
     whisper_cli: Optional[str] = None,
     model_path: Optional[str] = None,
+    max_context: Optional[int] = None,
 ) -> dict:
     """Transcribe audio file to text using whisper.cpp.
 
@@ -189,6 +196,9 @@ def transcribe(
         model: Whisper model name (tiny, base, small, medium, large-v3-turbo).
         whisper_cli: Override path to whisper-cli binary.
         model_path: Override path to model file.
+        max_context: Prior-text tokens per window (whisper-cli ``-mc``). Default
+            0 (or SCITEX_AUDIO_STT_MAX_CONTEXT) prevents repetition loops on
+            long recordings; -1 restores the whisper-cli default.
 
     Returns
     -------
@@ -237,6 +247,7 @@ def transcribe(
     try:
         # Build whisper-cli command
         cmd = [cli, "-m", mdl, "-f", wav_path]
+        cmd.extend(["-mc", str(_resolve_max_context(max_context))])
         # Omitting -l selects native English, so None must request auto explicitly.
         if language or language is None:
             cmd.extend(["-l", language or "auto"])
@@ -275,6 +286,14 @@ def transcribe(
     finally:
         if tmp_wav:
             _safe_unlink(tmp_wav)
+
+
+def _resolve_max_context(max_context: Optional[int]) -> int:
+    """Explicit argument, else SCITEX_AUDIO_STT_MAX_CONTEXT, else 0."""
+    if max_context is not None:
+        return int(max_context)
+    env = os.environ.get("SCITEX_AUDIO_STT_MAX_CONTEXT")
+    return int(env) if env not in (None, "") else DEFAULT_MAX_CONTEXT
 
 
 def _safe_unlink(path: str) -> None:
