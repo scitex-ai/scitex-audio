@@ -47,7 +47,13 @@ _MODEL_DIRS = [
     Path.home() / ".emacs.d" / ".cache" / "whisper.cpp" / "models",
     Path.home() / ".local" / "share" / "whisper-cli",
     Path.home() / ".local" / "share" / "whisper.cpp" / "models",
+    Path.home() / ".cache" / "whisper.cpp" / "models",
 ]
+
+# Text context carried between 30 s windows (whisper-cli -mc). The CLI default
+# (-1, all) lets one misheard sentence repeat for the rest of a long recording;
+# 0 decodes each window independently. Override with SCITEX_AUDIO_STT_MAX_CONTEXT.
+DEFAULT_MAX_CONTEXT = 0
 
 # whisper-cli search paths
 _CLI_PATHS = [
@@ -72,7 +78,11 @@ def find_whisper_cli() -> Optional[str]:
     # 1. Environment variable override
     env_path = os.environ.get("SCITEX_AUDIO_WHISPER_CLI")
     if env_path:
-        return env_path if Path(env_path).is_file() and os.access(env_path, os.X_OK) else None
+        return (
+            env_path
+            if Path(env_path).is_file() and os.access(env_path, os.X_OK)
+            else None
+        )
 
     # 2. PATH lookup
     which = shutil.which("whisper-cli")
@@ -176,7 +186,19 @@ def _convert_to_wav(
 
     result = subprocess.run(
         # whisper.cpp expects 16 kHz mono PCM
-        [ffmpeg, "-nostdin", "-y", *FFMPEG_INPUT, "-i", input_path, "-ar", "16000", "-ac", "1", output_path],
+        [
+            ffmpeg,
+            "-nostdin",
+            "-y",
+            *FFMPEG_INPUT,
+            "-i",
+            input_path,
+            "-ar",
+            "16000",
+            "-ac",
+            "1",
+            output_path,
+        ],
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -219,6 +241,7 @@ def transcribe(
     whisper_cli: Optional[str] = None,
     model_path: Optional[str] = None,
     timeout: Optional[float] = None,
+    max_context: Optional[int] = None,
 ) -> dict:
     """Transcribe audio file to text using whisper.cpp.
 
@@ -231,6 +254,9 @@ def transcribe(
         timeout: Seconds before whisper-cli (and the ffmpeg conversion) is
             killed. None -> SCITEX_AUDIO_STT_TIMEOUT -> 120; <= 0 disables
             the limit (needed for long meeting recordings).
+        max_context: Prior-text tokens per window (whisper-cli ``-mc``). Default
+            0 (or SCITEX_AUDIO_STT_MAX_CONTEXT) prevents repetition loops on
+            long recordings; -1 restores the whisper-cli default.
 
     Returns
     -------
@@ -285,6 +311,7 @@ def transcribe(
     try:
         # Build whisper-cli command
         cmd = [cli, "-m", mdl, "-f", wav_path]
+        cmd.extend(["-mc", str(_resolve_max_context(max_context))])
         # Omitting -l selects native English, so None must request auto explicitly.
         if language or language is None:
             cmd.extend(["-l", language or "auto"])
@@ -339,6 +366,14 @@ def transcribe(
 def _hms_seconds(ts: str) -> float:
     h, m, sec = ts.split(":")
     return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
+def _resolve_max_context(max_context: Optional[int]) -> int:
+    """Explicit argument, else SCITEX_AUDIO_STT_MAX_CONTEXT, else 0."""
+    if max_context is not None:
+        return int(max_context)
+    env = os.environ.get("SCITEX_AUDIO_STT_MAX_CONTEXT")
+    return int(env) if env not in (None, "") else DEFAULT_MAX_CONTEXT
 
 
 def _safe_unlink(path: str) -> None:
