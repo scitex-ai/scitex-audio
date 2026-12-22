@@ -29,7 +29,7 @@ Every file is mode 0600. The four interfaces expose the same operations:
 The Python, CLI and MCP operations use the local job folder,
 `$SCITEX_AUDIO_TRANSCRIPTION_DIR` (default
 `~/.scitex/audio/runtime/transcriptions`). REST and the Audio App use the
-project's `.scitex/audio/transcriptions/` folder.
+project's `.scitex/audio/runtime/transcriptions/` folder.
 
 ## Language
 

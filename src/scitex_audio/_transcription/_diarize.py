@@ -74,7 +74,8 @@ def speaker_labels(n: int, style: Union[str, Sequence[str]] = "ja") -> list[str]
     out = []
     for i in range(n):
         letter = chr(ord("A") + i) if i < 26 else str(i + 1)
-        out.append(fmt.format(letter=letter, index=i + 1))
+        # No str.format: a caller's "{letter:>30000000}" would fill the memory.
+        out.append(fmt.replace("{letter}", letter).replace("{index}", str(i + 1)))
     return out
 
 

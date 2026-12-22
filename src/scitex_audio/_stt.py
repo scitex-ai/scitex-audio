@@ -168,13 +168,15 @@ def _convert_to_wav(
     ------
         RuntimeError: If ffmpeg is not available or conversion fails.
     """
+    from ._transcription._audio import FFMPEG_INPUT
+
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg not found. Install with: sudo apt install ffmpeg")
 
     result = subprocess.run(
         # whisper.cpp expects 16 kHz mono PCM
-        [ffmpeg, "-y", "-i", input_path, "-ar", "16000", "-ac", "1", output_path],
+        [ffmpeg, "-nostdin", "-y", *FFMPEG_INPUT, "-i", input_path, "-ar", "16000", "-ac", "1", output_path],
         capture_output=True,
         text=True,
         timeout=timeout,

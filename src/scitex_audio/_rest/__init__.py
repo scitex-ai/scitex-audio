@@ -21,7 +21,7 @@ Every operation is project-scoped (``project=owner/slug``):
 
 - **Input:** ``audio`` is a path relative to the project, resolved through
   ``ProjectAccess.path``, so it cannot leave the project.
-- **Storage:** jobs live in ``<project>/.scitex/audio/transcriptions/<id>/``,
+- **Storage:** jobs live in ``<project>/.scitex/audio/runtime/transcriptions/<id>/``,
   and every file has mode 0600.
 
 A submission answers 202 with a job. The client polls ``get`` until ``state`` is
@@ -60,8 +60,10 @@ from .._transcription._jobs import JobNotFound, TranscriptionJobs
 
 __all__ = ["PLUGIN", "OPERATIONS", "PROJECT_JOBS_DIR", "project_jobs", "configure_jobs"]
 
-#: Project-relative job directory (project-local state, general skill).
-PROJECT_JOBS_DIR = ".scitex/audio/transcriptions"
+#: Project-relative job directory. Below ``runtime/``, the part of the project's
+#: state that is never committed: recordings and transcripts must not leave with
+#: a commit of the whole project.
+PROJECT_JOBS_DIR = ".scitex/audio/runtime/transcriptions"
 
 #: One worker shared by every project: transcription is GPU/CPU-heavy.
 _EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stx-audio-api")
@@ -101,8 +103,8 @@ OPERATIONS = (
         ),  # fmt: skip
         response=ApiSchema("Job", (
             ApiField("id", "string", True, "Transcription job id"),
-            ApiField("state", "string", True, "queued, running, done, failed or interrupted",
-                     enum=("queued", "running", "done", "failed", "interrupted")),
+            ApiField("state", "string", True, "queued, running, done, failed, interrupted or cancelled",
+                     enum=("queued", "running", "done", "failed", "interrupted", "cancelled")),
             ApiField("progress", "number", True, "Completed fraction, 0..1"),
         )),
         item=False,
@@ -237,12 +239,17 @@ def project_jobs(project: Any) -> TranscriptionJobs:
             executor=_EXECUTOR,
             transcribe_options=_DEFAULTS["transcribe_options"],
             diarize_options=_DEFAULTS["diarize_options"],
+            named_models_only=True,
         )
     return _JOBS[root]
 
 
 def _job_view(project: Any, status: dict) -> dict:
-    return {**status, "project": project.id}
+    # Readers of the project need neither the server's paths nor where results are sent.
+    shown = {k: v for k, v in status.items() if k not in ("source_path", "owner")}
+    if (shown.get("options") or {}).get("webhook"):
+        shown["options"] = {**shown["options"], "webhook": "set"}
+    return {**shown, "project": project.id}
 
 
 def submit_transcription(call) -> ApiJob:

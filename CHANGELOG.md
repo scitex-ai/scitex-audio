@@ -7,6 +7,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (review of the transcription work before its first release)
+- Jobs of a project are kept in `.scitex/audio/runtime/transcriptions`, which is
+  never committed, and the folder ignores itself: a commit of the whole project
+  no longer takes recordings and transcripts along.
+- Only recordings are accepted as input, and ffmpeg no longer opens playlists,
+  which could name a recording outside the project. The app serves a recording
+  only as audio or video.
+- Jobs have no 120 s limit, do not stay "running" when the disk is full or the
+  container is replaced, and can be cancelled. Deleting an active job cancels it
+  and removes the recording.
+- `transcribe_folder`: an output folder with a dot in its name, two recordings
+  with one stem, and failed files on a second run.
+- A missing speaker package is said before the audio is decoded.
+
 ### Added
 - Transcription + speaker identification (`scitex_audio._transcription`):
   `transcribe_audio` (faster-whisper, default `large-v3-turbo` int8 with VAD,

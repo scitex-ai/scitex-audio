@@ -92,7 +92,7 @@ def test_traversal_style_upload_name_keeps_files_in_job_dir(tmp_path):
     job_id = jobs.submit(upload=io.BytesIO(_wav_bytes()), filename="../../evil.sh")
     jobs.wait(job_id)
     # Assert
-    assert sorted(p.name for p in (tmp_path / "jobs").iterdir()) == [job_id]
+    assert [p.name for p in (tmp_path / "jobs").iterdir() if p.is_dir()] == [job_id]
 
 
 def test_loop_marks_job_failed_but_keeps_output(tmp_path):
@@ -151,7 +151,7 @@ def test_oversized_upload_is_rejected_and_cleaned(tmp_path):
     except ValueError:
         rejected = True
     # Assert
-    assert (rejected, list((tmp_path / "jobs").iterdir())) == (True, [])
+    assert (rejected, [p for p in (tmp_path / "jobs").iterdir() if p.is_dir()]) == (True, [])
 
 
 def test_unknown_option_is_rejected(tmp_path):

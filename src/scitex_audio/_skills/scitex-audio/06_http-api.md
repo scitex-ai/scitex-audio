@@ -104,7 +104,7 @@ operations at `/api/v1/audio/`, for the local user.
 
 ## Jobs
 
-- **Storage:** jobs are kept in `<project>/.scitex/audio/transcriptions/<id>/`: `status.json`, the uploaded input, and `transcript.{txt,srt,json}`. Every file has mode 0600. Job ids are validated, and upload filenames are never used as paths.
+- **Storage:** jobs are kept in `<project>/.scitex/audio/runtime/transcriptions/<id>/`: `status.json`, the uploaded input, and `transcript.{txt,srt,json}`. Every file has mode 0600. Job ids are validated, and upload filenames are never used as paths.
 - **Queue:** one worker serves every project, so heavy jobs run one at a time.
 - **Host defaults:** set them at startup, e.g. `scitex_audio._rest.configure_jobs({"device": "cuda"})`.
 - **Without a host:** `scitex_audio.TranscriptionJobs(output_dir)` offers the same submit, status and result methods.

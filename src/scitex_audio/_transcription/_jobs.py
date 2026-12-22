@@ -23,6 +23,7 @@ answer status / result requests.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -34,14 +35,26 @@ from concurrent.futures import Executor, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, BinaryIO, Callable, Iterable, Optional, Union
 
+import scitex_logging as slogging
+
 from .._state_paths import audio_runtime_dir
-from ._jobs_ops import AUDIO_SUFFIXES, OWNER, JobOpsMixin, read_partial, write_private
+from ._jobs_ops import (
+    ALIVE,
+    AUDIO_SUFFIXES,
+    CANCEL,
+    OWNER,
+    JobOpsMixin,
+    read_partial,
+    write_private,
+)
 from ._models import Transcript
 from ._quality import TranscriptQualityError
 from ._webhook import post_webhook, validate_webhook_url
 from ._writers import FORMATS
 
 __all__ = ["TranscriptionJobs", "JobNotFound", "transcription_output_dir"]
+
+logger = slogging.getLogger(__name__)
 
 _JOB_ID = re.compile(r"^[0-9a-f]{32}$")
 _AUDIO_SUFFIXES = AUDIO_SUFFIXES
@@ -50,6 +63,10 @@ _OPTION_KEYS = {
     "top_k", "low_confidence", "on_loop", "device", "webhook", "title",
 }  # fmt: skip
 DEFAULT_MAX_UPLOAD_BYTES = 2 * 1024**3
+
+
+class JobCancelled(Exception):
+    """Raised inside a running job once :meth:`TranscriptionJobs.cancel` was called."""
 
 
 class JobNotFound(KeyError):
@@ -91,6 +108,9 @@ class TranscriptionJobs(JobOpsMixin):
         Allow a job's ``webhook`` URL to point to loopback or private
         addresses. This is off by default so that a web caller cannot use
         the server to reach internal hosts.
+    named_models_only : bool
+        Accept a model only by its plain name (``large-v3-turbo``), not as a
+        path or a repository. For hosts whose callers are not their admins.
     """
 
     def __init__(
@@ -104,10 +124,17 @@ class TranscriptionJobs(JobOpsMixin):
         executor: Optional[Executor] = None,
         notify: Optional[Callable[[dict], None]] = None,
         allow_private_webhooks: bool = False,
+        named_models_only: bool = False,
     ):
         self.output_dir = Path(output_dir or transcription_output_dir()).resolve()
         self.output_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(self.output_dir, 0o700)
+        if not (self.output_dir / ".gitignore").exists():
+            write_private(self.output_dir / ".gitignore", "*\n")  # recordings are never committed
+        self.named_models_only = named_models_only
+        self._active: set[str] = set()
+        self._beating = False
+        self._resume_lock = threading.Lock()
         self.input_roots = [Path(r).resolve() for r in input_roots]
         self.max_upload_bytes = max_upload_bytes
         self.transcribe_options = dict(transcribe_options or {})
@@ -138,6 +165,8 @@ class TranscriptionJobs(JobOpsMixin):
             )
         if not p.is_file():
             raise FileNotFoundError(f"audio file not found: {p}")
+        if p.suffix.lower() not in _AUDIO_SUFFIXES:
+            raise ValueError(f"not a recording: {p.name} (accepted: {', '.join(sorted(_AUDIO_SUFFIXES))})")
         return p
 
     # ----------------------------------------------------------- status
@@ -151,14 +180,14 @@ class TranscriptionJobs(JobOpsMixin):
 
     def status(self, job_id: str) -> dict[str, Any]:
         """Return the job's status dict (state, stage, progress, ...)."""
-        return json.loads((self._job_dir(job_id) / "status.json").read_text("utf-8"))
+        return self._checked_status(self._job_dir(job_id))
 
     def list_jobs(self) -> list[dict[str, Any]]:
         """Status of every job under ``output_dir``, newest first."""
         out = []
         for d in self.output_dir.iterdir():
             if _JOB_ID.match(d.name) and (d / "status.json").is_file():
-                out.append(json.loads((d / "status.json").read_text("utf-8")))
+                out.append(self._checked_status(d))
         return sorted(out, key=lambda s: s.get("created", 0), reverse=True)
 
     # ----------------------------------------------------------- submit
@@ -184,6 +213,8 @@ class TranscriptionJobs(JobOpsMixin):
             raise ValueError(f"unknown option(s): {sorted(unknown)}")
         if (upload is None) == (path is None):
             raise ValueError("give exactly one of an upload or a server-side path")
+        if self.named_models_only and re.search(r"[/\\\\]", str(options.get("model") or "")):
+            raise ValueError("name the model, for example large-v3-turbo; paths and repositories are not accepted here")
         source = self._allowed_input(path) if path is not None else None
         if options.get("webhook"):
             validate_webhook_url(options["webhook"], self.allow_private_webhooks)
@@ -203,7 +234,7 @@ class TranscriptionJobs(JobOpsMixin):
         except Exception:
             shutil.rmtree(job_dir, ignore_errors=True)
             raise
-        self._pool.submit(self._run, job_id, job_dir, source, options)
+        self._start(job_id, job_dir, source, options)
         return job_id
 
     def _store_upload(self, upload: BinaryIO, dest: Path) -> None:
@@ -219,8 +250,60 @@ class TranscriptionJobs(JobOpsMixin):
             raise ValueError("empty upload")
 
     # -------------------------------------------------------------- run
+    def _start(self, job_id: str, job_dir: Path, source: Path, options: dict,
+               resume: bool = False) -> None:  # fmt: skip
+        """Queue the work and keep a sign of life beside it until it ends."""
+        (job_dir / CANCEL).unlink(missing_ok=True)
+        (job_dir / ALIVE).touch(mode=0o600)
+        self._active.add(job_id)
+        with self._lock:
+            if not self._beating:
+                self._beating = True
+                threading.Thread(target=self._beat, name="stx-stt-alive", daemon=True).start()
+        self._pool.submit(self._run, job_id, job_dir, source, options, resume)
+
     def _run(self, job_id: str, job_dir: Path, source: Path, options: dict,
              resume: bool = False) -> None:  # fmt: skip
+        """The work of one job; whatever goes wrong, the job does not stay "running"."""
+        try:
+            self._stop_if_cancelled(job_dir)
+            self._work(job_id, job_dir, source, options, resume)
+        except JobCancelled:
+            pass  # cancel() has written the state; what was decoded is dropped
+        except Exception as error:  # noqa: BLE001 - e.g. a full disk while writing the result
+            if (job_dir / CANCEL).exists() or not job_dir.is_dir():
+                return
+            logger.exception("transcription job %s failed", job_id)
+            try:
+                self._update(job_dir, state="failed", stage="failed", finished=time.time(),
+                             error=f"{type(error).__name__}: {error}")  # fmt: skip
+            except OSError:  # not even that can be written: the missing sign of life tells it
+                logger.error("job %s: its state could not be written", job_id)
+        finally:
+            self._active.discard(job_id)
+            with contextlib.suppress(OSError):
+                (job_dir / ALIVE).unlink(missing_ok=True)
+
+    def _stop_if_cancelled(self, job_dir: Path) -> None:
+        if (job_dir / CANCEL).exists() or not job_dir.is_dir():
+            raise JobCancelled(job_dir.name)
+
+    def cancel(self, job_id: str) -> dict[str, Any]:
+        """Stop a queued or running job.
+
+        The state is ``cancelled`` at once. Decoding stops at the next segment
+        (faster-whisper); a whisper.cpp run ends by itself and its text is
+        dropped. The recording stays until :meth:`delete`.
+        """
+        job_dir = self._job_dir(job_id)
+        if self.status(job_id).get("state") not in ("queued", "running"):
+            raise RuntimeError("only queued or running jobs can be cancelled")
+        (job_dir / CANCEL).touch(mode=0o600)
+        (job_dir / "partial.jsonl").unlink(missing_ok=True)
+        return self._update(job_dir, state="cancelled", stage="cancelled", finished=time.time())
+
+    def _work(self, job_id: str, job_dir: Path, source: Path, options: dict,
+              resume: bool = False) -> None:  # fmt: skip
         from . import transcribe_and_diarize
 
         self._update(job_dir, state="running", stage="decoding", started=time.time(),
@@ -228,6 +311,7 @@ class TranscriptionJobs(JobOpsMixin):
         last = [0.0]
 
         def progress(stage: str, frac: float) -> None:
+            self._stop_if_cancelled(job_dir)
             # transcription 0-60 %, speaker labelling 60-100 %
             overall = 0.6 * frac if stage == "transcribing" else 0.6 + 0.4 * frac
             if overall - last[0] >= 0.01 or frac >= 1.0:
@@ -250,6 +334,7 @@ class TranscriptionJobs(JobOpsMixin):
         checkpoint = os.fdopen(fd, "a", encoding="utf-8")
 
         def on_segment(seg) -> None:  # checkpoint for resume
+            self._stop_if_cancelled(job_dir)
             row = {"start": seg.start, "end": seg.end, "text": seg.text}
             checkpoint.write(json.dumps(row, ensure_ascii=False) + "\n")
             checkpoint.flush()
@@ -258,6 +343,9 @@ class TranscriptionJobs(JobOpsMixin):
             topts["on_segment"] = on_segment
         else:
             topts.pop("resume_segments", None)
+            # The 120 s of transcribe() are for short voice notes; a job may be an
+            # interview of hours. It can be cancelled.
+            topts.setdefault("timeout", 0)
         speakers = bool(opts.pop("speakers", False) or opts.get("num_speakers"))
         state, error, tr = "done", None, None
         try:
@@ -265,12 +353,15 @@ class TranscriptionJobs(JobOpsMixin):
                 str(source), speakers=speakers, transcribe_options=topts,
                 diarize_options=self.diarize_options, progress=progress, **opts,
             )  # fmt: skip
+        except JobCancelled:
+            raise
         except TranscriptQualityError as e:
             state, error, tr = "failed", str(e), e.transcript
         except Exception as e:  # reported through status, never raised in the worker
             state, error = "failed", f"{type(e).__name__}: {e}"
         finally:
             checkpoint.close()
+        self._stop_if_cancelled(job_dir)
         summary: dict[str, Any] = {}
         if tr is not None:
             write_private(job_dir / "raw.json",
@@ -324,10 +415,15 @@ class TranscriptionJobs(JobOpsMixin):
         return Transcript.from_dict(json.loads(self.result(job_id, "json")))
 
     def delete(self, job_id: str) -> None:
-        """Remove a job directory (refused while the job is queued/running)."""
+        """Remove a job with its recording and transcript; an active job is cancelled first."""
         d = self._job_dir(job_id)
         if self.status(job_id).get("state") in ("queued", "running"):
-            raise RuntimeError("job is still active")
+            self.cancel(job_id)
+        for _ in range(5):  # the worker may write its last line meanwhile
+            shutil.rmtree(d, ignore_errors=True)
+            if not d.exists():
+                return
+            time.sleep(0.1)
         shutil.rmtree(d)
 
     def wait(self, job_id: str, timeout: float = 60.0, poll: float = 0.05) -> dict:

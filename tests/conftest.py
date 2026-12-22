@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import sysconfig
+from importlib.util import find_spec
 from pathlib import Path
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +29,8 @@ def _ensure_subprocess_coverage_shim() -> None:
     coverage in every child Python interpreter via
     `coverage.process_startup()`.
     """
+    if find_spec("coverage") is None:
+        return  # else every later start of this Python would print an error
     purelib = Path(sysconfig.get_paths()["purelib"])
     pth = purelib / "_scitex_audio_subprocess_coverage.pth"
     shim = (

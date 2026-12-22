@@ -19,6 +19,8 @@ Public surface (re-exported from :mod:`scitex_audio`):
 
 from __future__ import annotations
 
+import json
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence, Union
 
@@ -98,6 +100,9 @@ def transcribe_and_diarize(
     fraction (0..1) of that stage completed.
     """
     topts = dict(transcribe_options or {})
+    if speakers and not (diarize_options or {}).get("engine") and find_spec("sherpa_onnx") is None:
+        # Said before an hour of audio is decoded, not after.
+        raise ImportError("speaker recognition needs: pip install 'scitex-audio[diarize]'")
     samples = load_audio(audio)
     # whisper-cli reads files itself; faster-whisper reuses the decoded array
     src = audio if topts.get("backend") == "whisper.cpp" else samples
@@ -122,6 +127,15 @@ def transcribe_and_diarize(
     return merge_diarization(tr, d)
 
 
+def _finished(result: Path) -> bool:
+    """Whether an earlier run left a transcript there that passed the loop guard."""
+    try:
+        quality = json.loads(result.read_text(encoding="utf-8")).get("quality") or {}
+    except (OSError, ValueError, AttributeError):
+        return False
+    return quality.get("status") != "loop"
+
+
 def transcribe_folder(
     folder: Union[str, Path],
     out_dir: Union[str, Path],
@@ -133,12 +147,13 @@ def transcribe_folder(
 ) -> dict[str, Any]:
     """Transcribe every recording in ``folder`` into ``out_dir``.
 
-    Each ``<stem>.<ext>`` produces ``<stem>.txt/.srt/.json`` (mode 0600), plus
+    Each ``<stem>.<ext>`` produces ``<stem>.txt/.srt/.json`` (mode 0600; the
+    whole file name where two recordings share a stem), plus
     ``<stem>.md`` / ``<stem>.docx`` when ``minutes=("md", "docx")``. With
     ``skip_existing`` (default), a file whose ``<stem>.json`` already exists is
     skipped, so re-running the same command continues an interrupted batch.
     A file that fails, including on the loop guard, is recorded and the batch
-    goes on.
+    goes on; running it again tries the failed ones again.
 
     Parameters
     ----------
@@ -157,9 +172,12 @@ def transcribe_folder(
     files = sorted(p for p in (folder.rglob("*") if recursive else folder.iterdir())
                    if p.is_file() and p.suffix.lower() in AUDIO_SUFFIXES)  # fmt: skip
     report: dict[str, Any] = {"done": [], "skipped": [], "failed": {}}
+    out.mkdir(parents=True, exist_ok=True)  # a folder, also when its name has a dot
+    named = {f: f.stem if not recursive else "__".join(f.relative_to(folder).with_suffix("").parts) for f in files}
+    shared = {stem for stem in named.values() if list(named.values()).count(stem) > 1}
     for f in files:
-        stem = f.stem if not recursive else "__".join(f.relative_to(folder).with_suffix("").parts)
-        if skip_existing and (out / f"{stem}.json").exists():
+        stem = named[f] if named[f] not in shared else named[f] + f.suffix  # x.m4a beside x.mp3
+        if skip_existing and _finished(out / f"{stem}.json"):
             report["skipped"].append(f.name)
             continue
         try:

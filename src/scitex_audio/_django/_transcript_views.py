@@ -83,12 +83,15 @@ def audio(request, job_id: str):
     except (JobNotFound, FileNotFoundError, PermissionError):
         return _problem(404, "audio not found")
     size = path.stat().st_size
-    content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    content_type = mimetypes.guess_type(path.name)[0] or ""
+    if not content_type.startswith(("audio/", "video/")):
+        content_type = "application/octet-stream"  # never a page of ours
     header = request.headers.get("Range")
     if not header:
         resp = FileResponse(open(path, "rb"), content_type=content_type)
         resp["Accept-Ranges"] = "bytes"
         resp["Cache-Control"] = "private, max-age=0"
+        resp["X-Content-Type-Options"] = "nosniff"
         return resp
     m = _RANGE.match(header)
     first, last = m.groups() if m else ("", "")
@@ -109,6 +112,7 @@ def audio(request, job_id: str):
     resp = HttpResponse(body, status=206, content_type=content_type)
     resp["Accept-Ranges"] = "bytes"
     resp["Content-Range"] = f"bytes {start}-{end}/{size}"
+    resp["X-Content-Type-Options"] = "nosniff"
     resp["Cache-Control"] = "private, max-age=0"
     return resp
 

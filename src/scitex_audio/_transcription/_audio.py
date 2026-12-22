@@ -19,7 +19,14 @@ from typing import Union
 
 import numpy as np
 
-__all__ = ["SAMPLE_RATE", "load_audio", "AudioInput"]
+__all__ = ["SAMPLE_RATE", "load_audio", "AudioInput", "FFMPEG_INPUT"]
+
+#: Before every ``-i``: containers that hold their own sound. Playlists (HLS,
+#: concat) are left out, because they make ffmpeg open other files.
+FFMPEG_INPUT = [
+    "-protocol_whitelist", "file",
+    "-format_whitelist", "wav,w64,aiff,mp3,aac,flac,ogg,matroska,webm,mov,mp4,m4a,asf,caf,amr",
+]  # fmt: skip
 
 SAMPLE_RATE = 16000
 
@@ -66,7 +73,7 @@ def load_audio(
         raise RuntimeError("ffmpeg not found. Install with: sudo apt install ffmpeg")
 
     cmd = [
-        ffmpeg, "-nostdin", "-loglevel", "error", "-i", str(path),
+        ffmpeg, "-nostdin", "-loglevel", "error", *FFMPEG_INPUT, "-i", str(path),
         "-f", "f32le", "-ac", "1", "-ar", str(sample_rate), "-",
     ]  # fmt: skip
     proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
