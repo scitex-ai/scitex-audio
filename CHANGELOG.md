@@ -21,6 +21,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   with one stem, and failed files on a second run.
 - A missing speaker package is said before the audio is decoded.
 
+### Fixed
+- The relay server answers `GET /list_backends`; it failed since the function was renamed.
+
 ### Added
 - Transcription + speaker identification (`scitex_audio._transcription`):
   `transcribe_audio` (faster-whisper, default `large-v3-turbo` int8 with VAD,

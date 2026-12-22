@@ -487,7 +487,9 @@ def run_relay_server(
             if self.path == "/health":
                 self._send_json({"status": "healthy", "server": BRAND_NAME})
             elif self.path == "/list_backends":
-                result = list_backends()
+                from scitex_audio._mcp.server_tools import available_backends_tool
+
+                result = available_backends_tool()
                 self._send_json(json.loads(result))
             else:
                 self._send_json({"error": "Not found"}, 404)
