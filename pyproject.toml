@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-audio"
-version = "0.3.2"
+version = "0.3.3"
 description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"

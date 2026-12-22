@@ -48,7 +48,7 @@ versions follow [Semantic Versioning](https://semver.org/).
     `/api/v1/audio/` and as hosted MCP.
   - Both use `TranscriptionJobs`: a background worker, an on-disk
     `status.json`, and files with mode 0600 under
-    `<project>/.scitex/audio/transcriptions/`.
+    `<project>/.scitex/audio/runtime/transcriptions/`.
 - `scitex-audio gui serve|open|status|stop` runs the standalone Audio App through
   `scitex_sdk.app.embed.run_standalone`. It uses the fixed port 31302, and each
   subfolder of the working directory is a project. The same page is served at
@@ -82,6 +82,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   `SCITEX_AUDIO_STT_TIMEOUT`, `0` = none); the ffmpeg conversion follows it,
   resamples to 16 kHz mono, and a conversion timeout is reported instead of
   raised.
+
+## [0.3.3] - 2026-12-09
+
+### Changed
+
+- Promote the published 0.3.2 source and the current documentation to the main branch.
+- Retain the tested MCP v1 schema, declared runtime dependencies and shared SciTeX logging.
+- Pin the main-branch CLA workflow and forward only its declared signature credential.
 
 ## [0.3.2] - 2026-12-03
 
