@@ -1,13 +1,18 @@
 """Completion webhooks: URL policy and a real POST to a local HTTP server."""
 
 import json
-import socket
 import threading
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from scitex_audio._transcription._webhook import post_webhook, validate_webhook_url
+from scitex_audio._transcription._webhook import (
+    _PublicHTTP,
+    post_webhook,
+    validate_webhook_url,
+)
 
 
 class _Recorder(BaseHTTPRequestHandler):
@@ -91,22 +96,14 @@ def test_redirects_are_not_followed(server):
     assert outcome.startswith("failed:")
 
 
-def test_a_name_that_changes_after_the_check_does_not_reach_an_internal_host(
-    server, monkeypatch
-):
-    # Arrange: the first answer is public, every later one is this machine
-    port = int(server.rsplit(":", 1)[1])
-    real, asked = socket.getaddrinfo, []
-
-    def rebinding(host, *args, **kwargs):
-        asked.append(host)
-        return real("93.184.215.14" if len(asked) == 1 else "127.0.0.1", *args, **kwargs)
-
-    monkeypatch.setattr(socket, "getaddrinfo", rebinding)
+def test_nothing_is_sent_over_a_connection_that_ends_at_an_internal_host(server):
+    # Arrange: as after a name that answered differently once the URL was checked
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _PublicHTTP)
     # Act
-    outcome = post_webhook(f"http://rebinding.example:{port}/hook", {"id": "x"})
+    with pytest.raises(urllib.error.URLError, match="non-public"):
+        opener.open(server + "/hook", data=b"{}", timeout=5)
     # Assert
-    assert ("non-public" in outcome, _Recorder.received) == (True, [])
+    assert _Recorder.received == []
 
 
 def test_refused_url_is_reported_not_raised():

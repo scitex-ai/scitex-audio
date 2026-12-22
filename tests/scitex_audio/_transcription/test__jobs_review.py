@@ -5,13 +5,12 @@ import json
 import os
 import threading
 import time
-from types import SimpleNamespace
 
 import pytest
 import soundfile as sf
 
 from scitex_audio import TranscriptionJobs
-from scitex_audio._transcription import _transcribe, speaker_labels, transcribe_folder
+from scitex_audio._transcription import speaker_labels, transcribe_folder
 from scitex_audio._transcription._audio import load_audio
 from scitex_audio._transcription._jobs_ops import ALIVE, SILENT_SECONDS
 
@@ -115,35 +114,45 @@ def test_a_host_can_refuse_models_from_paths_and_repositories(tmp_path):
 
 
 # ------------------------------------------------------------ 3. long recordings
-def test_a_whisper_cpp_job_has_no_time_limit(tmp_path, monkeypatch):
+@pytest.fixture
+def whisper_cli(tmp_path):
+    """A small program in the place of whisper-cli, called as the real one is."""
+    program = tmp_path / "whisper-cli"
+    program.write_text("#!/bin/sh\necho '[00:00:00.000 --> 00:00:01.000]  hello'\n")
+    program.chmod(0o755)
+    model = tmp_path / "ggml-small.bin"
+    model.write_bytes(b"model")
+    given = {"SCITEX_AUDIO_WHISPER_CLI": str(program), "SCITEX_AUDIO_WHISPER_MODEL": str(model)}
+    before = {name: os.environ.get(name) for name in given}
+    os.environ.update(given)
+    yield program
+    for name, value in before.items():
+        if value is None:
+            os.environ.pop(name)
+        else:
+            os.environ[name] = value
+
+
+def test_a_whisper_cpp_job_has_no_time_limit(tmp_path, whisper_cli):
     # Arrange
-    given = []
-
-    def whisper_cpp(audio, language, model, timeout):
-        given.append(timeout)
-        return [SimpleNamespace(start=0.0, end=1.0, text="はい")], "ja"
-
-    monkeypatch.setattr(_transcribe, "_run_whisper_cpp", whisper_cpp)
     jobs = TranscriptionJobs(tmp_path / "jobs")
+    job_id = _submit(jobs, backend="whisper.cpp", model="small")
     # Act
-    jobs.wait(_submit(jobs, backend="whisper.cpp", model="small"))
+    jobs.wait(job_id)
     # Assert
-    assert given == [0]
+    assert jobs.transcript(job_id).meta["timeout"] == 0
 
 
 # --------------------------------------------------------- 4. no job runs for ever
-def test_a_full_disk_while_writing_the_result_fails_the_job(tmp_path, monkeypatch):
-    # Arrange
-    jobs = _jobs(tmp_path)
-
-    def full(*_a, **_k):
-        raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr(jobs, "_render", full)
+def test_a_result_that_cannot_be_written_fails_the_job(held):
+    # Arrange: something is in the way of the transcript, as a full disk would be
+    jobs, job_id, model = held
+    (jobs.output_dir / job_id / "transcript.txt").mkdir()
     # Act
-    status = jobs.wait(_submit(jobs))
+    model.go_on.set()
+    status = jobs.wait(job_id)
     # Assert
-    assert (status["state"], "No space left" in status["error"]) == ("failed", True)
+    assert (status["state"], "IsADirectoryError" in status["error"]) == ("failed", True)
 
 
 def test_a_job_of_a_container_that_is_gone_is_interrupted(tmp_path):

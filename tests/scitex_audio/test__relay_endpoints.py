@@ -23,7 +23,7 @@ def relay():
         if client.is_available():
             break
         time.sleep(0.1)
-    return client
+    yield client
 
 
 def test_the_backends_can_be_listed(relay):
