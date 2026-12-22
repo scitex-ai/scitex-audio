@@ -1,6 +1,7 @@
 """Completion webhooks: URL policy and a real POST to a local HTTP server."""
 
 import json
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -53,7 +54,7 @@ def test_embedded_credentials_are_rejected():
         validate_webhook_url("https://user:pw@example.com/hook", allow_private=True)
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "[::ffff:127.0.0.1]"])
 def test_private_addresses_are_rejected_by_default(host):
     # Arrange
     url = f"http://{host}/hook"
@@ -88,6 +89,24 @@ def test_redirects_are_not_followed(server):
     outcome = post_webhook(server + "/redirect", status, allow_private=True)
     # Assert
     assert outcome.startswith("failed:")
+
+
+def test_a_name_that_changes_after_the_check_does_not_reach_an_internal_host(
+    server, monkeypatch
+):
+    # Arrange: the first answer is public, every later one is this machine
+    port = int(server.rsplit(":", 1)[1])
+    real, asked = socket.getaddrinfo, []
+
+    def rebinding(host, *args, **kwargs):
+        asked.append(host)
+        return real("93.184.215.14" if len(asked) == 1 else "127.0.0.1", *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", rebinding)
+    # Act
+    outcome = post_webhook(f"http://rebinding.example:{port}/hook", {"id": "x"})
+    # Assert
+    assert ("non-public" in outcome, _Recorder.received) == (True, [])
 
 
 def test_refused_url_is_reported_not_raised():

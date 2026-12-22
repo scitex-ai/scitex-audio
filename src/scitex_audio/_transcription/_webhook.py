@@ -12,6 +12,7 @@ and the job itself is never failed because of it.
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import socket
@@ -30,6 +31,45 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
                                      headers, fp)  # fmt: skip
 
 
+def _connect_public(address, *args, **kwargs):
+    """``socket.create_connection`` that keeps only a connection to a public address.
+
+    The name was looked up once when the URL was checked and is looked up again
+    here; whoever owns it can answer differently the second time. So the address
+    that was reached decides, before anything is sent.
+    """
+    sock = socket.create_connection(address, *args, **kwargs)
+    reached = sock.getpeername()[0]
+    if not _is_public(reached):
+        sock.close()
+        raise OSError(f"webhook host {address[0]} led to a non-public address")
+    return sock
+
+
+def _is_public(address: str) -> bool:
+    ip = ipaddress.ip_address(address.partition("%")[0])
+    return (getattr(ip, "ipv4_mapped", None) or ip).is_global
+
+
+class _PublicHTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_public(http.client.HTTPConnection), req)
+
+
+class _PublicHTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_public(http.client.HTTPSConnection), req, context=self._context)
+
+
+def _public(connection):
+    def make(*args, **kwargs):
+        made = connection(*args, **kwargs)
+        made._create_connection = _connect_public
+        return made
+
+    return make
+
+
 def validate_webhook_url(url: str, allow_private: bool = False) -> str:
     """Return ``url`` if it is an acceptable webhook target, else raise ValueError."""
     parts = urlsplit(str(url))
@@ -44,8 +84,7 @@ def validate_webhook_url(url: str, allow_private: bool = False) -> str:
     except socket.gaierror as e:
         raise ValueError(f"webhook host does not resolve: {parts.hostname}") from e
     for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if not ip.is_global:
+        if not _is_public(info[4][0]):
             raise ValueError(f"webhook host {parts.hostname} resolves to a non-public address")
     return url
 
@@ -61,7 +100,10 @@ def post_webhook(url: str, payload: dict, allow_private: bool = False) -> str:
             headers={"Content-Type": "application/json", "User-Agent": "scitex-audio"},
         )  # fmt: skip
         # No redirects: a 30x could point the request at an internal host.
-        opener = urllib.request.build_opener(_NoRedirect)
+        handlers = [_NoRedirect]
+        if not allow_private:  # and no proxy: behind one, the address reached is the proxy's
+            handlers += [urllib.request.ProxyHandler({}), _PublicHTTP, _PublicHTTPS]
+        opener = urllib.request.build_opener(*handlers)
         with opener.open(req, timeout=TIMEOUT_S) as r:
             return f"ok ({r.status})"
     except (ValueError, urllib.error.URLError, OSError) as e:

@@ -20,6 +20,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `transcribe_folder`: an output folder with a dot in its name, two recordings
   with one stem, and failed files on a second run.
 - A missing speaker package is said before the audio is decoded.
+- A webhook is sent only over a connection to a public address, also when its
+  name resolves differently after the check.
+- `gui serve` and `gui open` say so when `--host` opens the app to the network: it has no login.
 
 ### Fixed
 - The relay server answers `GET /list_backends`; it failed since the function was renamed.
