@@ -100,10 +100,13 @@ def test_nothing_is_sent_over_a_connection_that_ends_at_an_internal_host(server)
     # Arrange: as after a name that answered differently once the URL was checked
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _PublicHTTP)
     # Act
-    with pytest.raises(urllib.error.URLError, match="non-public"):
+    try:
         opener.open(server + "/hook", data=b"{}", timeout=5)
+        outcome = "sent"
+    except urllib.error.URLError as error:
+        outcome = str(error)
     # Assert
-    assert _Recorder.received == []
+    assert ("non-public" in outcome, _Recorder.received) == (True, [])
 
 
 def test_refused_url_is_reported_not_raised():
