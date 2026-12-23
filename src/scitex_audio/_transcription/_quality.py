@@ -106,7 +106,7 @@ def assess_quality(
         human-readable reasons).
     """
     th = {**LOOP_THRESHOLDS, **(thresholds or {})}
-    # Ten minutes of waiting music are ten times [音楽], not a loop.
+    # A long pause is many times [音楽], which is no loop; invented text in it is one.
     norm = [_normalise(t) for t in texts if not _NO_SPEECH.fullmatch(t)]
     norm = [t for t in norm if t]
     n = len(norm)
