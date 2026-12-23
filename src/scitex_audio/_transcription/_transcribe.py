@@ -31,6 +31,7 @@ import scitex_logging as slogging
 from ._audio import SAMPLE_RATE, AudioInput, load_audio
 from ._models import Segment, Transcript
 from ._quality import assess_quality, check_quality
+from ._quiet_runtime import no_usage_events
 
 __all__ = [
     "transcribe_audio",
@@ -89,6 +90,7 @@ def _open_model(whisper_model: Any, model: str, device: str, compute_type: str) 
 def _load_faster_whisper(model: str, device: str, compute_type: str) -> Any:
     key = (model, device, compute_type)
     if key not in _MODEL_CACHE:
+        no_usage_events()
         try:
             from faster_whisper import WhisperModel
         except ImportError as e:

@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-23
+
+### Fixed
+
+- **A local transcription sends no usage events.** `faster-whisper` and `sherpa-onnx` load
+  `onnxruntime`, whose official Linux wheels report usage to Microsoft by default (no file
+  contents, according to its Privacy.md). `ORT_DISABLE_TELEMETRY=1` is now set before either
+  is loaded, unless the environment already says something else.
+
 ## [0.4.1] - 2026-12-23
 
 The first published version with what stands under 0.4.0, which was tagged but never
