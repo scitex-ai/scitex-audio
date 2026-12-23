@@ -2,12 +2,14 @@
 
 import io
 import stat
+import time
 
 import pytest
 import soundfile as sf
 
 from scitex_audio import TranscriptionJobs
 from scitex_audio._transcription._jobs import JobNotFound
+from scitex_audio._transcription._jobs_ops import ALIVE
 
 from ._synthetic import RecordingWhisper, ToneEngine, make_audio
 
@@ -207,3 +209,55 @@ def test_transcript_round_trips_from_job(done):
     tr = jobs.transcript(job_id)
     # Assert
     assert [s.speaker for s in tr.segments][:2] == ["人A", "人B"]
+
+
+class _Watched(TranscriptionJobs):
+    """Notes with every state it writes whether the job's sign of life is there; may resume at once."""
+
+    resume_at_once = False
+
+    def _update(self, job_dir, **fields):
+        status = super()._update(job_dir, **fields)
+        if "state" in fields:
+            self.seen = [*getattr(self, "seen", []), (fields["state"], (job_dir / ALIVE).exists())]
+        if fields.get("state") == "failed" and self.resume_at_once:
+            self.resume_at_once = False
+            self.resume(job_dir.name)
+        return status
+
+
+def _watched(tmp_path, texts):
+    return _Watched(
+        tmp_path / "jobs",
+        transcribe_options={"model": RecordingWhisper(texts, step=4.0)},
+        diarize_options={"engine": ToneEngine()},
+    )
+
+
+@pytest.mark.parametrize(
+    "texts, state", [(TEXTS, "done"), (["ご視聴ありがとうございました"] * 20, "failed")]
+)
+def test_a_job_says_it_has_ended_only_when_nothing_is_left_to_do(tmp_path, texts, state):
+    # Arrange
+    jobs = _watched(tmp_path, texts)
+    # Act
+    jobs.submit(upload=io.BytesIO(_wav_bytes()), filename="a.wav")
+    jobs.shutdown()  # waits for the run, so that all it wrote has been noted
+    # Assert
+    assert jobs.seen[-1] == (state, False)
+
+
+def test_a_job_resumed_at_once_keeps_its_sign_of_life(tmp_path):
+    # Arrange
+    jobs = _watched(tmp_path, ["ご視聴ありがとうございました"] * 20)
+    jobs.resume_at_once = True
+    # Act
+    jobs.seen = []
+    jobs.submit(upload=io.BytesIO(_wav_bytes()), filename="a.wav")
+    end = time.time() + 30
+    while [state for state, _ in jobs.seen].count("failed") < 2 and time.time() < end:
+        time.sleep(0.02)
+    jobs.shutdown()
+    # Assert
+    assert [alive for state, alive in jobs.seen if state == "running"] == [True, True]
+

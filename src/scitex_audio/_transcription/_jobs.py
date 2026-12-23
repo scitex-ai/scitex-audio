@@ -265,9 +265,11 @@ class TranscriptionJobs(JobOpsMixin):
     def _run(self, job_id: str, job_dir: Path, source: Path, options: dict,
              resume: bool = False) -> None:  # fmt: skip
         """The work of one job; whatever goes wrong, the job does not stay "running"."""
+        ended = False
         try:
             self._stop_if_cancelled(job_dir)
             self._work(job_id, job_dir, source, options, resume)
+            ended = True
         except JobCancelled:
             pass  # cancel() has written the state; what was decoded is dropped
         except Exception as error:  # noqa: BLE001 - e.g. a full disk while writing the result
@@ -275,14 +277,28 @@ class TranscriptionJobs(JobOpsMixin):
                 return
             logger.exception("transcription job %s failed", job_id)
             try:
-                self._update(job_dir, state="failed", stage="failed", finished=time.time(),
+                self._finish(job_id, job_dir, state="failed", stage="failed", finished=time.time(),
                              error=f"{type(error).__name__}: {error}")  # fmt: skip
+                ended = True
             except OSError:  # not even that can be written: the missing sign of life tells it
                 logger.error("job %s: its state could not be written", job_id)
         finally:
-            self._active.discard(job_id)
-            with contextlib.suppress(OSError):
-                (job_dir / ALIVE).unlink(missing_ok=True)
+            if not ended:  # else it may be resumed already, and the sign of life is the new run's
+                self._no_longer_active(job_id, job_dir)
+
+    def _no_longer_active(self, job_id: str, job_dir: Path) -> None:
+        self._active.discard(job_id)
+        with contextlib.suppress(OSError):
+            (job_dir / ALIVE).unlink(missing_ok=True)
+
+    def _finish(self, job_id: str, job_dir: Path, **fields: Any) -> None:
+        """Write a job's last state, as the last thing its run does.
+
+        Whoever reads it may resume, move or delete the job at once.
+        """
+        self._update(job_dir)  # a fresh time: without the sign of life, this one counts
+        self._no_longer_active(job_id, job_dir)
+        self._update(job_dir, **fields)
 
     def _stop_if_cancelled(self, job_dir: Path) -> None:
         if (job_dir / CANCEL).exists() or not job_dir.is_dir():
@@ -377,7 +393,7 @@ class TranscriptionJobs(JobOpsMixin):
         current = json.loads((job_dir / "status.json").read_text("utf-8"))
         notes = self._announce({**current, **fields}, webhook)
         # One write, so a poller never sees "done" before the notifications.
-        self._update(job_dir, **fields, **({"notifications": notes} if notes else {}))
+        self._finish(job_id, job_dir, **fields, **({"notifications": notes} if notes else {}))
 
     def _announce(self, final: dict, webhook: Optional[str]) -> dict:
         """Call ``notify`` and the job's webhook; return their outcome."""
