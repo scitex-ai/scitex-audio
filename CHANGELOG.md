@@ -25,6 +25,8 @@ recognition is uncertain with many speakers; such lines carry a "?".
 - Jobs have no 120 s limit, do not stay "running" when the disk is full or the
   container is replaced, and can be cancelled. Deleting an active job cancels it
   and removes the recording.
+- A job says that it has ended only when nothing is left to do for it. A job that was
+  resumed in that moment lost its sign of life and could later count as interrupted.
 - Once a speech model is stored, no connection to the model host is made.
 - `[音楽]` and other marks of silence no longer count towards a repetition loop.
   Text that whisper.cpp invents during silence still does: on a press conference
