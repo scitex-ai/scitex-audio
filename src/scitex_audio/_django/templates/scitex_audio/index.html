@@ -1,0 +1,92 @@
+{% extends "scitex_sdk/app/app_shell.html" %}
+{% load static scitex_static scitex_project_picker %}
+{% block extra_css %}
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  {% scitex_project_provider_meta %}
+  <link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/app-header.css' %}">
+  <link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/form-controls.css' %}">
+  <link rel="stylesheet" href="{% app_static 'scitex_audio/audio-app.css' %}">
+{% endblock %}
+
+{% block scitex_app_content %}
+<div class="audio-app" data-audio-app data-csrf="{{ csrf_token }}">
+  <div data-stx-app-header data-app-title="Audio"
+       {% if app_version %}data-app-version="{{ app_version }}"{% endif %}>
+    {% scitex_project_picker scope="project" current=project.id %}
+  </div>
+  <p class="muted">Project <strong>{{ project.name }}</strong>. Recordings are transcribed on this server and are not sent elsewhere.</p>
+
+  <div id="audio-drop" class="audio-drop" role="button" tabindex="0" aria-label="Choose recordings">
+    <strong>Drop recordings here</strong>
+    <span class="muted">or click to choose files (mp3, m4a, wav, mp4 …)</span>
+    <input id="audio-files" type="file" accept="audio/*,video/*" multiple hidden>
+  </div>
+  <form id="audio-options" class="audio-options" onsubmit="return false">
+    {% csrf_token %}
+    <div class="stx-field">
+      <label class="stx-label" for="language">Language</label>
+      <select class="stx-select" data-app-themed="true" id="language" name="language">
+        <option value="auto">Detect automatically</option>
+        <option value="ja">Japanese</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+    <div class="stx-field">
+      <label class="stx-label" for="num_speakers">Speakers</label>
+      <input class="stx-input" id="num_speakers" name="num_speakers" type="number" min="1" placeholder="if known">
+    </div>
+    <div class="stx-field">
+      <label class="stx-label" for="labels">Labels</label>
+      <select class="stx-select" data-app-themed="true" id="labels" name="labels">
+        <option value="ja">人A, 人B, …</option>
+        <option value="en">Speaker A, …</option>
+      </select>
+    </div>
+    <div class="stx-field">
+      <label class="stx-label" for="backend">Engine</label>
+      <select class="stx-select" data-app-themed="true" id="backend" name="backend">
+        <option value="faster-whisper">faster-whisper</option>
+        <option value="whisper.cpp">whisper.cpp</option>
+      </select>
+    </div>
+    <label class="stx-checkbox-label"><input class="stx-checkbox" type="checkbox" name="diarize" value="1" checked> Label speakers</label>
+  </form>
+  <p id="audio-message" class="muted" role="status"></p>
+
+  <h2>Transcriptions</h2>
+  <table class="audio-jobs">
+    <thead><tr><th>Recording</th><th>State</th><th>Progress</th><th>Quality</th><th>Speakers</th><th></th></tr></thead>
+    <tbody id="audio-jobs">
+    {% for job in jobs %}
+      <tr data-job="{{ job.id }}" data-state="{{ job.state }}">
+        <td class="name">{{ job.options.title|default:job.source }}</td>
+        <td class="state{% if job.state == 'failed' or job.state == 'interrupted' %} is-failed{% endif %}"{% if job.error %} title="{{ job.error }}"{% endif %}>{{ job.state }}</td>
+        <td><progress max="1" value="{{ job.progress }}"></progress></td>
+        <td class="quality">{{ job.quality.status|default:"" }}</td>
+        <td class="speakers">{{ job.speakers|join:", "|default:"" }}</td>
+        <td class="actions">{% if job.formats %}<button type="button" class="stx-button stx-button--primary" data-open>Open</button>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr data-empty><td colspan="6" class="muted">No transcriptions yet. Drop a recording above.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <section id="audio-transcript" class="audio-transcript" hidden>
+    <div class="audio-transcript-head">
+      <div><h2 id="audio-transcript-title"></h2><span id="audio-transcript-meta" class="muted"></span></div>
+      <div id="audio-transcript-menu"></div>
+    </div>
+    <audio id="audio-player" controls preload="metadata"></audio>
+    <p class="muted">Name the speakers after listening. Names are saved with this recording and used in the transcript and the minutes. Click a timestamp to play from there.</p>
+    <datalist id="audio-known-names"></datalist>
+    <div id="audio-speakers" class="audio-speakers"></div>
+    <div id="audio-segments" class="audio-segments"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script type="module" src="{% app_static 'scitex_sdk/ui/js/app/app-header.js' %}"></script>
+  <script src="{% app_static 'scitex_audio/audio-app.js' %}"></script>
+{% endblock %}

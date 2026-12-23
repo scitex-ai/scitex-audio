@@ -1,0 +1,31 @@
+{
+  "name": "scitex-audio",
+  "slug": "audio",
+  "label": "Audio",
+  "pip_package": "scitex-audio",
+  "icon": "fas fa-microphone",
+  "license": "AGPL-3.0",
+  "description": "Transcribe project recordings locally and label who spoke each line.",
+  "frontend_type": "django",
+  "scope": "project",
+  "mount_policy": {
+    "login_required": true,
+    "requires_project": true
+  },
+  "ai_hint": "Transcribe a project audio file with audio.transcriptions.submit (optionally num_speakers), poll audio.transcriptions.get until state is done, then read the txt/srt/json transcript.",
+  "actions": [
+    {
+      "id": "transcription-submit",
+      "title": "Transcribe a recording",
+      "description": "Queue local transcription, optionally with speaker labels and posteriors.",
+      "operation": "audio.transcriptions.submit",
+      "next": ["transcription-get"]
+    },
+    {
+      "id": "transcription-get",
+      "title": "Check progress and read the transcript",
+      "description": "Poll state and progress; fetch txt, srt or json when done.",
+      "operation": "audio.transcriptions.get"
+    }
+  ]
+}
