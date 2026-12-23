@@ -17,6 +17,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Jobs have no 120 s limit, do not stay "running" when the disk is full or the
   container is replaced, and can be cancelled. Deleting an active job cancels it
   and removes the recording.
+- Once a speech model is stored, no connection to the model host is made.
+- `[音楽]` and other marks of silence no longer count as a repetition loop: ten
+  minutes of waiting music made a good transcript fail.
 - `transcribe_folder`: an output folder with a dot in its name, two recordings
   with one stem, and failed files on a second run.
 - A missing speaker package is said before the audio is decoded.
