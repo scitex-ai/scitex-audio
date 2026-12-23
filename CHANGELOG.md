@@ -7,6 +7,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-23
+
+The first published version with what stands under 0.4.0, which was tagged but never
+published: the release ran the tests in a container without ffmpeg.
+
+### Changed
+
+- A release runs the same tests in the same environment as every pull request.
+
+## [0.4.0] - 2026-12-23 [not published]
+
+First release with local transcription: long recordings, speakers, background jobs.
+Tried on a public press conference of 47 minutes. faster-whisper (the default) gave
+a readable transcript. whisper.cpp with the base model reads the whole length but
+invents sentences during long silence; such a job is marked as failed. Speaker
+recognition is uncertain with many speakers; such lines carry a "?".
+
 ### Fixed (review of the transcription work before its first release)
 - Jobs of a project are kept in `.scitex/audio/runtime/transcriptions`, which is
   never committed, and the folder ignores itself: a commit of the whole project
