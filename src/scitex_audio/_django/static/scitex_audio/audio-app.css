@@ -1,0 +1,61 @@
+/* Audio App: layout only. Colours come from scitex-ui theme tokens. */
+.audio-app { margin: 0 auto; max-width: 64rem; padding: 1rem 1.5rem 3rem; color: var(--text-primary); }
+.audio-app .muted { color: var(--text-muted); font-size: .9rem; }
+
+.audio-drop {
+  border: 2px dashed var(--border-default); border-radius: 8px; padding: 1.5rem;
+  text-align: center; background: var(--bg-surface); cursor: pointer; margin: 1rem 0 .5rem;
+}
+.audio-drop.is-over { border-color: var(--accent); background: var(--bg-muted); }
+.audio-drop strong { display: block; font-size: 1.05rem; margin-bottom: .25rem; }
+.audio-options { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; margin: .5rem 0 1rem; }
+.audio-options .stx-field { min-width: 9rem; }
+body select { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-default); }
+
+.audio-jobs { width: 100%; border-collapse: collapse; }
+.audio-jobs th, .audio-jobs td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border-muted); font-size: .9rem; }
+.audio-jobs progress { width: 7rem; }
+.audio-jobs .is-failed { color: var(--status-error); }
+.audio-jobs tr.is-open { background: var(--bg-muted); }
+
+.audio-menu { position: relative; display: inline-block; }
+.audio-menu > summary { list-style: none; cursor: pointer; }
+.audio-menu > summary::-webkit-details-marker { display: none; }
+.audio-menu ul {
+  position: absolute; right: 0; z-index: 10; margin: .25rem 0 0; padding: .25rem 0; list-style: none;
+  background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 6px; min-width: 11rem;
+}
+.audio-menu li a { display: block; padding: .3rem .8rem; color: var(--text-primary); text-decoration: none; }
+.audio-menu li a:hover { background: var(--bg-muted); }
+
+.audio-transcript { margin-top: 1.5rem; border-top: 1px solid var(--border-default); padding-top: 1rem; }
+.audio-transcript-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+.audio-transcript audio { width: 100%; margin: .75rem 0; }
+.audio-speakers { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
+.audio-speaker { display: flex; align-items: center; gap: .35rem; padding: .25rem .5rem; border-radius: 999px; border: 1px solid var(--border-default); }
+.audio-speaker .stx-input { width: 8.5rem; }
+.audio-speaker small { color: var(--text-muted); }
+.audio-segments { display: flex; flex-direction: column; gap: .15rem; }
+.audio-seg { display: grid; grid-template-columns: 5.5rem 8rem 1fr; gap: .5rem; padding: .3rem .4rem; border-radius: 6px; align-items: baseline; }
+.audio-seg.is-active { background: var(--bg-muted); }
+.audio-seg.is-low .audio-who::after { content: "?"; color: var(--text-muted); }
+.audio-seg button.audio-time {
+  font-variant-numeric: tabular-nums; background: none; border: none; color: var(--text-link);
+  cursor: pointer; padding: 0; text-align: left;
+}
+.audio-seg button.audio-time:hover { color: var(--text-link-hover); text-decoration: underline; }
+.audio-who { font-weight: 600; }
+
+/* Speaker colours: distinct hues from the shell theme tokens (theme.css),
+   defined for both light and dark themes. */
+.spk-0 { --spk: var(--accent); }
+.spk-1 { --spk: var(--stx-info); }
+.spk-2 { --spk: var(--status-success); }
+.spk-3 { --spk: var(--stx-danger); }
+.spk-4 { --spk: var(--stx-warning); }
+.spk-5 { --spk: var(--text-link); }
+.spk-6 { --spk: var(--status-error); }
+.spk-7 { --spk: var(--status-info); }
+.audio-who, .audio-speaker .dot { color: var(--spk); }
+.audio-speaker { border-color: var(--spk); }
+.audio-seg { border-left: 3px solid var(--spk); }

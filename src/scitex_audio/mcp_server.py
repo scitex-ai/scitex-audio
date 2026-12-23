@@ -312,6 +312,11 @@ if FASTMCP_AVAILABLE:
 
     register_stt_tools(mcp)
 
+    # Transcription jobs (submit / status / rename / minutes / resume)
+    from ._mcp.transcription_handlers import register_transcription_tools
+
+    register_transcription_tools(mcp)
+
     # §5 — skills introspection tools (per audit-mcp-tools convention)
     @mcp.tool()
     def audio_skills_list() -> str:
@@ -482,7 +487,9 @@ def run_relay_server(
             if self.path == "/health":
                 self._send_json({"status": "healthy", "server": BRAND_NAME})
             elif self.path == "/list_backends":
-                result = list_backends()
+                from scitex_audio._mcp.server_tools import available_backends_tool
+
+                result = available_backends_tool()
                 self._send_json(json.loads(result))
             else:
                 self._send_json({"error": "Not found"}, 404)
