@@ -276,13 +276,10 @@ class TestMcpListTools:
         # Assert
         assert "tools" in result.output or "speak" in result.output
 
-    def test_the_list_is_what_the_server_offers(self, runner, monkeypatch):
+    def test_the_list_is_what_the_server_offers(self, runner):
         # Arrange
-        import sys
-
         from scitex_audio._cli._mcp_cli import registered_tools
 
-        monkeypatch.setitem(sys.modules, "scitex.cli.mcp", None)  # not installed
         served = [tool["name"] for tool in registered_tools()]
         # Act
         result = runner.invoke(mcp, ["list-tools", "--json"])
