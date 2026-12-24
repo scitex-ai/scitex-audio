@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests for scitex_audio._cli._mcp_cli (MCP subcommand group)."""
 
+import json
+
 import pytest
 from click.testing import CliRunner
 
@@ -273,6 +275,17 @@ class TestMcpListTools:
         # Act
         # Assert
         assert "tools" in result.output or "speak" in result.output
+
+    def test_the_list_is_what_the_server_offers(self, runner):
+        # Arrange
+        from scitex_audio._cli._mcp_cli import registered_tools
+
+        served = [tool["name"] for tool in registered_tools()]
+        # Act
+        result = runner.invoke(mcp, ["list-tools", "--json"])
+        # Assert
+        listed = [tool["name"] for tool in json.loads(result.output)["tools"]]
+        assert listed == served and "audio_transcribe" in served and len(served) > 11
 
 
 
