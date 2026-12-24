@@ -15,19 +15,20 @@ tags: [scitex-audio-cli-reference]
 |----------------------------------|-----------------------------------------------|
 | `scitex-audio speak-text "..."`  | Speak text (smart routing + backend fallback) |
 | `scitex-audio list-backends`     | List available TTS backends                   |
-| `scitex-audio check-backends`    | Diagnose audio output (WSL / local)           |
+| `scitex-audio validate-backends` | Diagnose audio output (WSL / local)           |
 | `scitex-audio relay --port N`    | Start relay server (for headless / WSL hosts) |
 | `scitex-audio stop-playback`     | Stop any currently playing speech             |
 | `scitex-audio transcribe-audio FILE` | Speech-to-text via whisper.cpp            |
 | `scitex-audio show-env-template` | Generate a template .src file for env config  |
 | `scitex-audio list-python-apis`  | List all Python public APIs                   |
 | `scitex-audio mcp start`         | Start MCP server (stdio) for AI agents        |
-| `scitex-audio skills list`       | List embedded skill pages                     |
-| `scitex-audio skills get <ID>`   | Retrieve one skill page                       |
+| `scitex-audio dev skills list`   | List embedded skill pages                     |
+| `scitex-audio dev skills get <ID>` | Retrieve one skill page                     |
 
 Note: speak via `scitex-audio speak-text "..."` — the command is `speak-text`,
-NOT `say`. Deprecated aliases (`speak`, `backends`, `check`, `transcribe`) still
-work but print a redirect message — use the canonical names above.
+NOT `say`. Deprecated aliases (`speak`, `backends`, `check`, `transcribe`) print a
+redirect message; `check-backends` and top-level `skills` still forward
+with a once-per-shell warning until v0.5.0 — use the canonical names above.
 
 ## Examples
 
@@ -35,7 +36,7 @@ work but print a redirect message — use the canonical names above.
 scitex-audio speak-text "Hello world"
 scitex-audio speak-text "Use ElevenLabs" --backend elevenlabs --voice Rachel
 scitex-audio list-backends
-scitex-audio check-backends
+scitex-audio validate-backends
 scitex-audio relay --port 31293                   # on the laptop hosting speakers
 scitex-audio transcribe-audio call.wav --model base
 scitex-audio show-env-template -o ~/.scitex/audio/local.src

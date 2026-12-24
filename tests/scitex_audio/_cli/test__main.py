@@ -205,34 +205,34 @@ class TestListBackends:
         assert "fallback_order" in result.output
 
 
-class TestCheckBackends:
-    """check-backends runs against the real WSL/audio probe."""
+class TestValidateBackends:
+    """validate-backends runs against the real WSL/audio probe."""
 
     def test_text_output_exits_zero(self, runner):
         # Arrange
         # Act
-        result = runner.invoke(audio, ["check-backends"])
+        result = runner.invoke(audio, ["validate-backends"])
         # Assert
         assert result.exit_code == 0
 
     def test_text_output_has_status_header(self, runner):
         # Arrange
         # Act
-        result = runner.invoke(audio, ["check-backends"])
+        result = runner.invoke(audio, ["validate-backends"])
         # Assert
         assert "Audio Status Check" in result.output
 
     def test_json_output_exits_zero(self, runner):
         # Arrange
         # Act
-        result = runner.invoke(audio, ["check-backends", "--json"])
+        result = runner.invoke(audio, ["validate-backends", "--json"])
         # Assert
         assert result.exit_code == 0
 
     def test_json_output_has_is_wsl_key(self, runner):
         # Arrange
         # Act
-        result = runner.invoke(audio, ["check-backends", "--json"])
+        result = runner.invoke(audio, ["validate-backends", "--json"])
         # Assert
         assert "is_wsl" in result.output
 
@@ -295,7 +295,7 @@ class TestShowEnvTemplate:
 _DEPRECATED = [
     ("speak", "speak-text"),
     ("backends", "list-backends"),
-    ("check", "check-backends"),
+    ("check", "validate-backends"),
     ("stop", "stop-playback"),
     ("transcribe", "transcribe-audio"),
     ("env-template", "show-env-template"),
@@ -318,6 +318,80 @@ class TestDeprecatedRedirects:
         result = runner.invoke(audio, [old, "anything"])
         # Assert
         assert new in result.output
+
+
+class TestDevSkillsFederation:
+    """`dev skills` is scitex-dev's shared primitive; `skills` is a Phase W alias."""
+
+    def test_dev_skills_list_json_exits_zero(self, runner):
+        # Arrange
+        # Act
+        result = runner.invoke(audio, ["dev", "skills", "list", "--json"])
+        # Assert
+        assert result.exit_code == 0
+
+    def test_dev_skills_list_json_names_installation_page(self, runner):
+        # Arrange
+        # Act
+        result = runner.invoke(audio, ["dev", "skills", "list", "--json"])
+        # Assert
+        assert "01_installation" in result.output
+
+    def test_dev_skills_get_json_returns_page_content(self, runner):
+        # Arrange
+        args = ["dev", "skills", "get", "01_installation", "--json"]
+        # Act
+        result = runner.invoke(audio, args)
+        # Assert
+        assert "[TOPIC] Installation" in result.output
+
+    def test_top_level_skills_alias_forwards_to_dev_skills(self, runner):
+        # Arrange
+        # Act
+        result = runner.invoke(audio, ["skills", "list", "--json"])
+        # Assert
+        assert "01_installation" in result.output
+
+    def test_top_level_skills_alias_is_hidden_from_help(self, runner):
+        # Arrange
+        # Act
+        result = runner.invoke(audio, ["--help"])
+        # Assert
+        assert "\n  skills " not in result.output
+
+    def test_top_level_skills_alias_carries_deprecation_metadata(self):
+        # Arrange
+        alias = audio.commands["skills"]
+        # Act
+        meta = alias._deprecated_alias
+        # Assert
+        assert meta["target"] == "dev skills"
+
+
+class TestCheckBackendsAlias:
+    """`check-backends` forwards to `validate-backends` (Phase W, §1f)."""
+
+    def test_old_name_still_exits_zero(self, runner):
+        # Arrange
+        # Act
+        result = runner.invoke(audio, ["check-backends", "--json"])
+        # Assert
+        assert result.exit_code == 0
+
+    def test_old_name_runs_the_validate_probe(self, runner):
+        # Arrange
+        # Act
+        result = runner.invoke(audio, ["check-backends", "--json"])
+        # Assert
+        assert "is_wsl" in result.output
+
+    def test_old_name_metadata_targets_validate_backends(self):
+        # Arrange
+        alias = audio.commands["check-backends"]
+        # Act
+        meta = alias._deprecated_alias
+        # Assert
+        assert meta["target"] == "validate-backends"
 
 
 class TestListPythonApis:

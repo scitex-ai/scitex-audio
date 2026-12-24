@@ -14,6 +14,26 @@ versions follow [Semantic Versioning](https://semver.org/).
   words are found. Off by default. `check_speech(audio, text)` does the same for a recording that
   exists already. Japanese is compared by its reading. New extra: `scitex-audio[round-trip]`.
 
+### Changed
+
+- `skills` is scitex-dev's shared `skills_click_group`, now under
+  `scitex-audio dev skills` (§13); the hand-rolled `_cli/_skills.py` is gone.
+  Top-level `scitex-audio skills` forwards with a once-per-shell warning until
+  v0.5.0. `install`/`export` use the ecosystem's default folder; the old `--no-link` / `--claude-symlink` options are gone.
+- `check-backends` is renamed `validate-backends` (one checking verb
+  ecosystem-wide); `check-backends` forwards with a warning until v0.5.0 and
+  `check` redirects to the new name.
+- README: a transcription quick start (install, one command, output files,
+  speaker names), MCP connection and REST examples, Architecture as a mermaid
+  figure, two-row badges with Read the Docs, and a SciTeX Ecosystem section.
+- Tests: `tests/smoke/` (subprocess CLI happy paths, `smoke` marker) and
+  `tests/e2e/` (real faster-whisper `tiny` transcription, `e2e` marker, runs
+  only with `RUN_E2E=1`).
+- `scitex-dev>=0.42` (was a duplicated, looser pin).
+- The relay client and server now live in `scitex_audio._relay`
+  (`_client.py`, `_server.py`); `mcp_server.run_relay_server` is still
+  importable.
+
 ### Fixed
 
 - Running the tests no longer writes a `.pth` file into the site-packages of the
