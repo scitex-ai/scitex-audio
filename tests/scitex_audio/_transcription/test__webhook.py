@@ -2,11 +2,17 @@
 
 import json
 import threading
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from scitex_audio._transcription._webhook import post_webhook, validate_webhook_url
+from scitex_audio._transcription._webhook import (
+    _PublicHTTP,
+    post_webhook,
+    validate_webhook_url,
+)
 
 
 class _Recorder(BaseHTTPRequestHandler):
@@ -53,7 +59,7 @@ def test_embedded_credentials_are_rejected():
         validate_webhook_url("https://user:pw@example.com/hook", allow_private=True)
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "[::ffff:127.0.0.1]"])
 def test_private_addresses_are_rejected_by_default(host):
     # Arrange
     url = f"http://{host}/hook"
@@ -88,6 +94,19 @@ def test_redirects_are_not_followed(server):
     outcome = post_webhook(server + "/redirect", status, allow_private=True)
     # Assert
     assert outcome.startswith("failed:")
+
+
+def test_nothing_is_sent_over_a_connection_that_ends_at_an_internal_host(server):
+    # Arrange: as after a name that answered differently once the URL was checked
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _PublicHTTP)
+    # Act
+    try:
+        opener.open(server + "/hook", data=b"{}", timeout=5)
+        outcome = "sent"
+    except urllib.error.URLError as error:
+        outcome = str(error)
+    # Assert
+    assert ("non-public" in outcome, _Recorder.received) == (True, [])
 
 
 def test_refused_url_is_reported_not_raised():

@@ -66,9 +66,9 @@ CROSS_PACKAGE_IMPORTS = [
 def test_cross_package_import_module_loads_without_error(module_name):
     """Importing scitex-audio's declared cross-package dependency must succeed."""
     # Arrange
-    root_name = module_name.split(".")[0]
+    root_name = module_name.split(".", 1)[0]
     # Act
-    pytest.importorskip(root_name)  # peer genuinely absent -> skip
-    mod = importlib.import_module(module_name)  # renamed submodule -> FAIL
+    pytest.importorskip(root_name)
+    mod = importlib.import_module(module_name)
     # Assert
     assert mod is not None

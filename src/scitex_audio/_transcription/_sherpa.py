@@ -30,6 +30,7 @@ from typing import Callable, Optional
 import numpy as np
 
 from .._state_paths import audio_runtime_dir
+from ._quiet_runtime import no_usage_events
 
 __all__ = [
     "SherpaOnnxEngine",
@@ -142,6 +143,7 @@ class SherpaOnnxEngine:
         min_duration_off: float = 0.5,
         download: bool = True,
     ):
+        no_usage_events()
         try:
             import sherpa_onnx
         except ImportError as e:

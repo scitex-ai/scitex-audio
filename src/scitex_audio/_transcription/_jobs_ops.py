@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Mapping, Optional, Union
@@ -29,7 +30,7 @@ from ._minutes import apply_speaker_names, minutes_bytes
 from ._models import Segment, Transcript
 from ._writers import save_transcript
 
-__all__ = ["JobOpsMixin", "OWNER", "write_private", "read_partial", "AUDIO_SUFFIXES"]
+__all__ = ["ALIVE", "CANCEL", "JobOpsMixin", "OWNER", "write_private", "read_partial", "AUDIO_SUFFIXES"]
 
 #: This process. Jobs left queued/running by another, dead owner become
 #: ``interrupted`` and can be resumed.
@@ -69,7 +70,7 @@ def _owner_alive(owner: Optional[str]) -> bool:
         return False
     host, pid = owner.rsplit(":", 1)
     if host != os.uname().nodename:
-        return True  # another machine's job: not ours to judge
+        return True  # another machine or a container before this one: its sign of life decides
     try:
         os.kill(int(pid), 0)
     except (ProcessLookupError, ValueError):
@@ -79,8 +80,26 @@ def _owner_alive(owner: Optional[str]) -> bool:
     return True
 
 
+#: Touched while a job is queued or running; older than ``SILENT_SECONDS``, its worker is gone.
+ALIVE = "alive"
+#: Present once a job was cancelled; the worker looks for it at every segment.
+CANCEL = "cancel"
+BEAT_SECONDS = 20.0
+SILENT_SECONDS = 120.0
+
+
 class JobOpsMixin:
-    """Resume, speaker naming, minutes and folder submission."""
+    """Recovery, resume, speaker naming, minutes and folder submission."""
+
+    def _beat(self) -> None:
+        """Keep the sign of life of every active job fresh; needs no free disk space."""
+        while True:
+            for job_id in list(self._active):
+                try:
+                    os.utime(self.output_dir / job_id / ALIVE)
+                except OSError:
+                    continue
+            time.sleep(BEAT_SECONDS)
 
     # -------------------------------------------------------- rendering
     def _names_path(self, job_dir: Path) -> Path:
@@ -92,6 +111,10 @@ class JobOpsMixin:
         save_transcript(apply_speaker_names(raw, names) if names else raw, job_dir,
                         stem="transcript")  # fmt: skip
 
+    def labelled_transcript(self, job_id: str) -> Transcript:
+        """The finished transcript with machine labels (人A ...), before naming."""
+        return self._raw(job_id)
+
     def _raw(self, job_id: str) -> Transcript:
         p = self._job_dir(job_id) / "raw.json"
         if not p.is_file():
@@ -100,12 +123,22 @@ class JobOpsMixin:
 
     # ------------------------------------------------------- recovery
     def _recover_interrupted(self) -> None:
-        """Mark jobs whose owning process is gone as ``interrupted``."""
-        for st in self.list_jobs():
-            if st.get("state") in ("queued", "running") and not _owner_alive(st.get("owner")):
-                self._update(self.output_dir / st["id"], state="interrupted",
-                             stage="interrupted",
-                             error="the process running this job stopped; resume it")  # fmt: skip
+        """Mark jobs whose worker is gone as ``interrupted`` (reading them does it)."""
+        self.list_jobs()
+
+    def _checked_status(self, job_dir: Path) -> dict[str, Any]:
+        """The stored status; an active job without a living worker becomes ``interrupted``."""
+        st = json.loads((job_dir / "status.json").read_text("utf-8"))
+        if st.get("state") not in ("queued", "running"):
+            return st
+        try:
+            silent = time.time() - (job_dir / ALIVE).stat().st_mtime
+        except FileNotFoundError:
+            silent = time.time() - st.get("updated", 0)
+        if _owner_alive(st.get("owner")) and silent < SILENT_SECONDS:
+            return st
+        return self._update(job_dir, state="interrupted", stage="interrupted",
+                            error="the process running this job stopped; resume it")  # fmt: skip
 
     def resume(self, job_id: str) -> str:
         """Re-queue an interrupted or failed job, continuing from its checkpoint.
@@ -114,6 +147,10 @@ class JobOpsMixin:
         kept, and decoding continues after the last one (faster-whisper).
         Speaker labelling then runs again over the whole recording.
         """
+        with self._resume_lock:  # two calls at once must not start it twice
+            return self._resume(job_id)
+
+    def _resume(self, job_id: str) -> str:
         job_dir = self._job_dir(job_id)
         st = self.status(job_id)
         if st.get("state") not in ("interrupted", "failed"):
@@ -127,7 +164,7 @@ class JobOpsMixin:
         kept = len(read_partial(job_dir / "partial.jsonl"))
         self._update(job_dir, state="queued", stage="queued", owner=self._owner(),
                      resumed_from_segments=kept)  # fmt: skip
-        self._pool.submit(self._run, job_id, job_dir, source, st.get("options", {}), True)
+        self._start(job_id, job_dir, source, st.get("options", {}), resume=True)
         return job_id
 
     @staticmethod
@@ -205,7 +242,8 @@ class JobOpsMixin:
         if not root.is_dir():
             raise NotADirectoryError(f"not a folder: {root}")
         files = sorted(p for p in (root.rglob("*") if recursive else root.iterdir())
-                       if p.is_file() and p.suffix.lower() in AUDIO_SUFFIXES)  # fmt: skip
+                       if p.is_file() and p.suffix.lower() in AUDIO_SUFFIXES
+                       and self.output_dir not in p.resolve().parents)  # fmt: skip
         if not files:
             raise FileNotFoundError(f"no audio files in {root}")
         return [self.submit(path=f, **options) for f in files]

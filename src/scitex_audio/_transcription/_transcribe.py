@@ -26,10 +26,12 @@ import time
 from typing import Any, Callable, Optional, Sequence
 
 import numpy as np
+import scitex_logging as slogging
 
 from ._audio import SAMPLE_RATE, AudioInput, load_audio
 from ._models import Segment, Transcript
 from ._quality import assess_quality, check_quality
+from ._quiet_runtime import no_usage_events
 
 __all__ = [
     "transcribe_audio",
@@ -52,6 +54,8 @@ FASTER_WHISPER_OPTIONS: dict[str, Any] = {
     "vad_parameters": {"min_silence_duration_ms": 500},
 }
 
+logger = slogging.getLogger(__name__)
+
 _MODEL_CACHE: dict[tuple, Any] = {}
 
 
@@ -67,9 +71,26 @@ def resolve_device(device: str = "auto") -> str:
         return "cpu"
 
 
+def _open_model(whisper_model: Any, model: str, device: str, compute_type: str) -> Any:
+    """The model from this machine; the model host is asked only when it is not here.
+
+    faster-whisper asks the host on every start, also for a model it has. No
+    audio goes there, but who works with confidential recordings needs no
+    connection at all once the model is stored.
+    """
+    try:
+        return whisper_model(
+            model, device=device, compute_type=compute_type, local_files_only=True
+        )
+    except (FileNotFoundError, ValueError):  # not stored yet
+        logger.warning("Model %s is not on this machine: downloading it once", model)
+        return whisper_model(model, device=device, compute_type=compute_type)
+
+
 def _load_faster_whisper(model: str, device: str, compute_type: str) -> Any:
     key = (model, device, compute_type)
     if key not in _MODEL_CACHE:
+        no_usage_events()
         try:
             from faster_whisper import WhisperModel
         except ImportError as e:
@@ -77,7 +98,7 @@ def _load_faster_whisper(model: str, device: str, compute_type: str) -> Any:
                 "faster-whisper is not installed. "
                 "Install with: pip install 'scitex-audio[stt]'"
             ) from e
-        _MODEL_CACHE[key] = WhisperModel(model, device=device, compute_type=compute_type)
+        _MODEL_CACHE[key] = _open_model(WhisperModel, model, device, compute_type)
     return _MODEL_CACHE[key]
 
 

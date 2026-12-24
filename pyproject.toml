@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-audio"
-version = "0.3.2"
+version = "0.4.3"
 description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -73,6 +73,11 @@ pyttsx3 = [
 stt = [
     "faster-whisper>=1.1",
 ]
+# Round trip: transcribe the speech again and compare it with its text.
+round-trip = [
+    "faster-whisper>=1.1",
+    "pyopenjtalk-plus>=0.4.1",
+]
 # Offline speaker identification: pyannote segmentation-3.0 + ERes2Net
 # embeddings through sherpa-onnx (CPU, no Hugging Face token).
 diarize = [
@@ -99,7 +104,8 @@ dev = [
     "sherpa-onnx>=1.12",
     "huggingface-hub",
     "pytest-asyncio",
-    "pytest-cov>=4.0",
+    "coverage[toml]>=7.13.0",  # patch = ["subprocess"] below
+    "pytest-cov>=7.0.0",
     "pytest>=7.0",
     "torch",
     "torchaudio",
@@ -119,6 +125,7 @@ all = [
     "scitex-audio[mcp]",
     "scitex-audio[pyttsx3]",
     "scitex-audio[stt]",
+    "scitex-audio[round-trip]",
     "scitex-audio[diarize]",
     "scitex-audio[server]",
     "scitex-audio[docx]",
@@ -163,6 +170,11 @@ env_allowlist = ["ELEVENLABS_API_KEY"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/scitex_audio"]
 
+# scitex-dev audits a mounted command group only with the word list that its
+# package ships, so an umbrella needs this file in the installed package.
+[tool.hatch.build.targets.wheel.force-include]
+".scitex/dev/cli-audit-dict.yaml" = "scitex_audio/_cli_audit_dict.yaml"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
@@ -178,6 +190,7 @@ markers = [
 parallel = true
 source = ["scitex_audio"]
 concurrency = ["multiprocessing", "thread"]
+patch = ["subprocess"]
 
 [tool.ruff]
 line-length = 88

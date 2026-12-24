@@ -62,6 +62,10 @@ class TranscriptQualityError(RuntimeError):
         self.transcript = transcript
 
 
+#: [音楽], (拍手), 【無音】: what whisper.cpp prints where nobody speaks.
+_NO_SPEECH = re.compile(r"\s*[\[(（【〔♪][^\])）】〕♪]{0,20}[\])）】〕♪]\s*")
+
+
 def _normalise(text: str) -> str:
     return _PUNCT.sub("", unicodedata.normalize("NFKC", text)).lower()
 
@@ -102,7 +106,8 @@ def assess_quality(
         human-readable reasons).
     """
     th = {**LOOP_THRESHOLDS, **(thresholds or {})}
-    norm = [_normalise(t) for t in texts]
+    # A long pause is many times [音楽], which is no loop; invented text in it is one.
+    norm = [_normalise(t) for t in texts if not _NO_SPEECH.fullmatch(t)]
     norm = [t for t in norm if t]
     n = len(norm)
     chars = sum(len(t) for t in norm)
