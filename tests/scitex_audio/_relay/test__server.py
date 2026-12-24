@@ -14,6 +14,7 @@ import urllib.request
 
 import pytest
 
+from scitex_audio._relay import RelayClient
 from scitex_audio._relay._server import run_relay_server
 
 
@@ -88,6 +89,26 @@ def test_unknown_path_answers_404(relay_url):
     status = _status(relay_url + "/nope")
     # Assert
     assert status == 404
+
+
+
+def test_the_packages_own_client_can_list_the_backends(relay_url):
+    # Arrange
+    client = RelayClient(relay_url, timeout=5)
+    # Act
+    answer = client.list_backends()
+    # Assert
+    assert (answer["success"], isinstance(answer["available"], list)) == (True, True)
+
+
+def test_the_server_can_still_be_imported_from_its_old_place():
+    # Arrange
+    from scitex_audio import mcp_server
+
+    # Act
+    old = mcp_server.run_relay_server
+    # Assert
+    assert old is run_relay_server
 
 
 # EOF
