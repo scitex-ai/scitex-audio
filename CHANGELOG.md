@@ -12,6 +12,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The package ships its list of command words (`_cli_audit_dict.yaml`). Without it the
   audit of a package that mounts these commands, such as `scitex`, fails on words that
   only this list explains.
+- `scitex-audio mcp list-tools` names every tool of the server. It printed a list kept by
+  hand that lacked all the tools for transcription jobs.
 
 ## [0.4.2] - 2026-12-23
 
