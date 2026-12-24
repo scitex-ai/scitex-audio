@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The package ships its list of command words (`_cli_audit_dict.yaml`). Without it the
+  audit of a package that mounts these commands, such as `scitex`, fails on words that
+  only this list explains.
+
 ## [0.4.2] - 2026-12-23
 
 ### Fixed
