@@ -6,7 +6,9 @@ import sys
 import click
 
 
-def build_speak_kwargs(text, backend, voice, output, no_play, rate, speed, no_fallback):
+def build_speak_kwargs(
+    text, backend, voice, output, no_play, rate, speed, no_fallback, round_trip=False
+):
     """Translate ``speak-text`` CLI options into ``speak()`` kwargs.
 
     Pure function — no I/O, no globals. The CLI layer is a thin translator
@@ -28,6 +30,8 @@ def build_speak_kwargs(text, backend, voice, output, no_play, rate, speed, no_fa
         kwargs["rate"] = rate
     if speed:
         kwargs["speed"] = speed
+    if round_trip:
+        kwargs["round_trip"] = True
     return kwargs
 
 
@@ -53,13 +57,27 @@ def register(group):
         "--no-fallback", is_flag=True, help="Disable backend fallback on error"
     )
     @click.option(
+        "--round-trip",
+        is_flag=True,
+        help="Transcribe the speech again and show where it differs from the text",
+    )
+    @click.option(
         "--json",
         "as_json",
         is_flag=True,
         help="Output as structured JSON (Result envelope).",
     )
     def speak_text(
-        text, backend, voice, output, no_play, rate, speed, no_fallback, as_json
+        text,
+        backend,
+        voice,
+        output,
+        no_play,
+        rate,
+        speed,
+        no_fallback,
+        round_trip,
+        as_json,
     ):
         """
         Convert text to speech
@@ -81,7 +99,15 @@ def register(group):
         slogging.getLogger("httpx").setLevel(slogging.WARNING)
 
         kwargs = build_speak_kwargs(
-            text, backend, voice, output, no_play, rate, speed, no_fallback
+            text,
+            backend,
+            voice,
+            output,
+            no_play,
+            rate,
+            speed,
+            no_fallback,
+            round_trip,
         )
 
         if as_json:
@@ -108,6 +134,18 @@ def register(group):
                         "Warning: Audio generated but playback failed (no speaker?)",
                         fg="yellow",
                     )
+
+            if round_trip and "round_trip" in result:
+                check = result["round_trip"]
+                click.echo(f"Heard: {check['heard']}")
+                for d in check["differences"]:
+                    click.secho(
+                        f"  {d['before']}[{d['expected']}]{d['after']}: "
+                        f"heard [{d['heard']}]",
+                        fg="yellow",
+                    )
+                if check["ok"]:
+                    click.secho("Round trip: no difference", fg="green")
 
         except Exception as e:
             click.secho(f"Error: {e}", fg="red", err=True)
