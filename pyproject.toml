@@ -73,6 +73,11 @@ pyttsx3 = [
 stt = [
     "faster-whisper>=1.1",
 ]
+# Round trip: transcribe the speech again and compare it with its text.
+round-trip = [
+    "faster-whisper>=1.1",
+    "pyopenjtalk-plus>=0.4.1",
+]
 # Offline speaker identification: pyannote segmentation-3.0 + ERes2Net
 # embeddings through sherpa-onnx (CPU, no Hugging Face token).
 diarize = [
@@ -120,6 +125,7 @@ all = [
     "scitex-audio[mcp]",
     "scitex-audio[pyttsx3]",
     "scitex-audio[stt]",
+    "scitex-audio[round-trip]",
     "scitex-audio[diarize]",
     "scitex-audio[server]",
     "scitex-audio[docx]",

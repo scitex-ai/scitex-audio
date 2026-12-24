@@ -43,6 +43,22 @@ class TestBuildSpeakKwargs:
         # Assert
         assert kwargs["fallback"] is False
 
+    def test_round_trip_absent_by_default(self):
+        # Arrange
+        # Act
+        kwargs = build_speak_kwargs("hi", None, None, None, False, None, None, False)
+        # Assert
+        assert "round_trip" not in kwargs
+
+    def test_round_trip_included_when_set(self):
+        # Arrange
+        # Act
+        kwargs = build_speak_kwargs(
+            "hi", None, None, None, False, None, None, False, True
+        )
+        # Assert
+        assert kwargs["round_trip"] is True
+
     def test_backend_included_when_set(self):
         # Arrange
         # Act

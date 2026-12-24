@@ -10,6 +10,7 @@ Public surface (re-exported from :mod:`scitex_audio`):
 - :func:`diarize` — who-spoke-when with top-k posteriors per segment.
 - :func:`merge_diarization` — attach speakers to transcript segments.
 - :func:`transcribe_and_diarize` — the three steps in one call.
+- :func:`check_speech` — a recording against the text that was to be said.
 - :func:`format_transcript` / :func:`save_transcript` — txt / srt / json.
 - :func:`transcribe_folder` — every recording in a folder, skipping done ones.
 - :func:`apply_speaker_names` — 人A -> a real name.
@@ -41,6 +42,7 @@ from ._merge import merge_diarization
 from ._minutes import apply_speaker_names, format_minutes, save_minutes, speaker_minutes
 from ._models import Diarization, Segment, SpeakerTurn, Transcript
 from ._quality import TranscriptQualityError, assess_quality
+from ._round_trip import check_speech, compare_speech
 from ._sherpa import SherpaOnnxEngine, ensure_diarization_models
 from ._transcribe import transcribe_audio
 from ._writers import format_transcript, save_transcript
@@ -65,6 +67,8 @@ __all__ = [
     "TranscriptionJobs",
     "JobNotFound",
     "transcribe_folder",
+    "check_speech",
+    "compare_speech",
     "apply_speaker_names",
     "speaker_minutes",
     "format_minutes",

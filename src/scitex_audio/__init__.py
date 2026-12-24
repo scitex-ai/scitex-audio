@@ -114,6 +114,8 @@ if _TYPE_CHECKING:
         TranscriptionJobs,
         TranscriptQualityError,
         apply_speaker_names,
+        check_speech,
+        compare_speech,
         delete_transcription,
         diarize,
         ensure_diarization_models,
@@ -143,6 +145,8 @@ _FROM_TRANSCRIPTION = frozenset(
         "TranscriptQualityError",
         "TranscriptionJobs",
         "apply_speaker_names",
+        "check_speech",
+        "compare_speech",
         "delete_transcription",
         "diarize",
         "ensure_diarization_models",
@@ -188,6 +192,9 @@ __all__ = [
     "get_tts",
     "available_backends",
     "announce_context",
+    # Round trip: speech checked against its text
+    "check_speech",
+    "compare_speech",
     # Engine classes
     "TTS",
     "GoogleTTS",

@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `speak(..., round_trip=True)` and `scitex-audio speak-text --round-trip` transcribe the speech
+  again on this machine and list where it sounds different from the text, so that wrongly read
+  words are found. Off by default. `check_speech(audio, text)` does the same for a recording that
+  exists already. Japanese is compared by its reading. New extra: `scitex-audio[round-trip]`.
+
 ### Fixed
 
 - Running the tests no longer writes a `.pth` file into the site-packages of the

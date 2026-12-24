@@ -110,6 +110,24 @@ def _speak_local(
         raise
 
 
+def _speak_and_check(text: str, output_path: Optional[str] = None, **kwargs) -> dict:
+    """Speak locally, then transcribe the recording and compare it with ``text``."""
+    import tempfile
+    from pathlib import Path
+
+    from ._transcription import check_speech
+
+    with tempfile.TemporaryDirectory(prefix="scitex_round_trip_") as tmp:
+        path = output_path or str(Path(tmp) / "speech.mp3")
+        result = _speak_local(text=text, output_path=path, **kwargs)
+        if result.get("success"):
+            result["round_trip"] = check_speech(result.get("path") or path, text)
+        if not output_path:
+            result.pop("path", None)
+    result["mode"] = "local"
+    return result
+
+
 def speak(
     text: str,
     backend: Optional[str] = None,
@@ -120,6 +138,7 @@ def speak(
     rate: Optional[int] = None,
     speed: Optional[float] = None,
     mode: Optional[str] = None,
+    round_trip: bool = False,
     **kwargs,
 ) -> dict:
     """Convert text to speech with smart local/remote switching.
@@ -149,10 +168,14 @@ def speak(
         rate: Speech rate in words per minute (pyttsx3 only, default 150).
         speed: Speed multiplier for gtts (1.0=normal, >1.0=faster, <1.0=slower).
         mode: Override mode ('local', 'remote', 'auto'). Uses env if None.
+        round_trip: Transcribe the speech again and compare it with ``text``, to find
+                 words the voice says wrongly. Off by default: it takes a speech
+                 model and time. Always speaks on this machine, not over the relay.
         **kwargs: Additional backend options.
 
     Returns:
-        Dict with: success, played, play_requested, backend, path (if saved), mode.
+        Dict with: success, played, play_requested, backend, path (if saved), mode;
+        with ``round_trip`` also round_trip, the result of ``check_speech``.
 
     Environment Variables:
         SCITEX_AUDIO_MODE: Default mode ('local', 'remote', 'auto')
@@ -172,6 +195,19 @@ def speak(
 
     # Determine mode
     effective_mode = mode or get_mode()
+
+    if round_trip:
+        if mode == "remote":
+            raise ValueError("round_trip needs the recording here: use mode='local'")
+        return _speak_and_check(
+            text=text,
+            backend=backend,
+            voice=voice,
+            play=play,
+            output_path=output_path,
+            fallback=fallback,
+            **kwargs,
+        )
 
     # Remote mode: always use relay
     if effective_mode == "remote":
