@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-24
+
 ### Fixed
 
 - The package ships its list of command words (`_cli_audit_dict.yaml`). Without it the
