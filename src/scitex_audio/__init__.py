@@ -103,32 +103,80 @@ def check_wsl_audio() -> dict:
 from ._audio_check import check_local_audio_available
 from ._env_registry import generate_template as generate_env_template
 from ._stt import available_models, find_whisper_cli, find_whisper_model, transcribe
-from ._transcription import (
-    Diarization,
-    Segment,
-    SpeakerTurn,
-    Transcript,
-    TranscriptionJobs,
-    TranscriptQualityError,
-    apply_speaker_names,
-    delete_transcription,
-    diarize,
-    ensure_diarization_models,
-    export_transcription,
-    format_minutes,
-    format_transcript,
-    get_transcription,
-    list_transcriptions,
-    merge_diarization,
-    rename_speakers,
-    resume_transcription,
-    save_minutes,
-    save_transcript,
-    submit_transcription,
-    transcribe_and_diarize,
-    transcribe_audio,
-    transcribe_folder,
+from typing import TYPE_CHECKING as _TYPE_CHECKING
+
+if _TYPE_CHECKING:
+    from ._transcription import (
+        Diarization,
+        Segment,
+        SpeakerTurn,
+        Transcript,
+        TranscriptionJobs,
+        TranscriptQualityError,
+        apply_speaker_names,
+        delete_transcription,
+        diarize,
+        ensure_diarization_models,
+        export_transcription,
+        format_minutes,
+        format_transcript,
+        get_transcription,
+        list_transcriptions,
+        merge_diarization,
+        rename_speakers,
+        resume_transcription,
+        save_minutes,
+        save_transcript,
+        submit_transcription,
+        transcribe_and_diarize,
+        transcribe_audio,
+        transcribe_folder,
+    )
+
+#: Loaded when first asked for: they need numpy, which speaking does not, and it took most of the import's time.
+_FROM_TRANSCRIPTION = frozenset(
+    {
+        "Diarization",
+        "Segment",
+        "SpeakerTurn",
+        "Transcript",
+        "TranscriptQualityError",
+        "TranscriptionJobs",
+        "apply_speaker_names",
+        "delete_transcription",
+        "diarize",
+        "ensure_diarization_models",
+        "export_transcription",
+        "format_minutes",
+        "format_transcript",
+        "get_transcription",
+        "list_transcriptions",
+        "merge_diarization",
+        "rename_speakers",
+        "resume_transcription",
+        "save_minutes",
+        "save_transcript",
+        "submit_transcription",
+        "transcribe_and_diarize",
+        "transcribe_audio",
+        "transcribe_folder",
+    }
 )
+
+
+def __getattr__(name: str):
+    if name in _FROM_TRANSCRIPTION:
+        from . import _transcription
+
+        value = getattr(_transcription, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list:
+    return sorted({*globals(), *_FROM_TRANSCRIPTION})
+
 from ._tts import TTS
 
 __all__ = [

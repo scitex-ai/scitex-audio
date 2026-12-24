@@ -14,6 +14,18 @@ versions follow [Semantic Versioning](https://semver.org/).
   an error where `coverage` was not installed. Child processes are now measured by
   coverage's own setting in `pyproject.toml`.
 
+## [0.4.3] - 2026-12-24
+
+### Fixed
+
+- The package ships its list of command words (`_cli_audit_dict.yaml`). Without it the
+  audit of a package that mounts these commands, such as `scitex`, fails on words that
+  only this list explains.
+- `scitex-audio mcp list-tools` names every tool of the server. It printed a list kept by
+  hand that lacked all the tools for transcription jobs.
+- `import scitex_audio` no longer loads numpy: the functions for transcription are loaded when
+  one of them is first used. The import takes about a third of the time; every name stays.
+
 ## [0.4.2] - 2026-12-23
 
 ### Fixed
