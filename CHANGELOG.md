@@ -16,6 +16,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   only this list explains.
 - `scitex-audio mcp list-tools` names every tool of the server. It printed a list kept by
   hand that lacked all the tools for transcription jobs.
+- `import scitex_audio` no longer loads numpy: the functions for transcription are loaded when
+  one of them is first used. The import takes about a third of the time; every name stays.
 
 ## [0.4.2] - 2026-12-23
 
