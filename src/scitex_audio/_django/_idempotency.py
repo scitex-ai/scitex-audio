@@ -12,6 +12,7 @@ The Hub never loads this module; it brings its own store.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import tempfile
@@ -31,7 +32,7 @@ except ImportError as exc:
 
 from .._transcription._jobs_ops import write_private
 
-#: Below the working directory; ``runtime/`` is never committed.
+#: Below the working directory, beside the SDK's own ``.scitex`` state.
 STORE_DIR = ".scitex/audio/runtime/idempotency"
 KEEP_SECONDS = 24 * 3600
 _ONE_WRITE = threading.Lock()
@@ -46,6 +47,8 @@ class LocalIdempotencyStore:
 
     def _file(self, key) -> Path:
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not (self.folder / ".gitignore").exists():
+            write_private(self.folder / ".gitignore", "*\n")  # like the job folder
         name = hashlib.sha256(repr(key).encode("utf-8")).hexdigest()
         return self.folder / f"{name}.json"
 
@@ -77,9 +80,6 @@ class LocalIdempotencyStore:
             write_private(
                 self._file(key), json.dumps([digest, status, body], default=str)
             )
-            for record in self.folder.glob("*.json"):
-                if self._expired(record):
-                    record.unlink(missing_ok=True)
         except OSError as error:
             raise ApiProblem(
                 500,
@@ -87,6 +87,11 @@ class LocalIdempotencyStore:
                 f"the request was carried out, but {self.folder} could not record it "
                 f"({error}). Do not send it again; list the transcriptions instead.",
             ) from error
+        # The answer is stored. An old one that stays is not used either way.
+        with contextlib.suppress(OSError):
+            for record in self.folder.glob("*.json"):
+                if self._expired(record):
+                    record.unlink(missing_ok=True)
 
     @staticmethod
     def _expired(record: Path) -> bool:

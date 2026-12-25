@@ -146,7 +146,7 @@ def test_records_older_than_a_day_are_removed(work):
 
     store = LocalIdempotencyStore()
     store.put("old", "digest", 202, None)
-    record = next((work / STORE_DIR).iterdir())
+    record = next((work / STORE_DIR).glob("*.json"))
     day_ago = time.time() - 24 * 3600 - 1
     os.utime(record, (day_ago, day_ago))
     # Act
@@ -162,4 +162,20 @@ def test_records_are_private_to_the_user(work):
     # Act
     LocalIdempotencyStore().put("k", "digest", 202, None)
     # Assert
-    assert next((work / STORE_DIR).iterdir()).stat().st_mode & 0o777 == 0o600
+    record = next((work / STORE_DIR).glob("*.json"))
+    assert record.stat().st_mode & 0o777 == 0o600
+
+
+def test_records_stay_out_of_a_git_repository(work):
+    # Arrange
+    import subprocess
+
+    from scitex_audio._django._idempotency import LocalIdempotencyStore
+
+    subprocess.run(["git", "init", "-q", str(work)], check=True)
+    LocalIdempotencyStore().put("k", "digest", 202, None)
+    # Act
+    listing = ["git", "-C", str(work), "status", "--porcelain", "-uall"]
+    status = subprocess.run(listing, capture_output=True, text=True, check=True)
+    # Assert
+    assert "idempotency" not in status.stdout
