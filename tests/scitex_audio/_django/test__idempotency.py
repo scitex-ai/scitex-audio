@@ -9,7 +9,7 @@ from threading import Barrier
 import pytest
 from django.test import Client, override_settings
 
-from scitex_audio._rest import PROJECT_JOBS_DIR
+from scitex_audio._rest import _EXECUTOR, PROJECT_JOBS_DIR
 
 from . import _host  # configures Django first
 
@@ -32,6 +32,8 @@ def work(tmp_path):
         ROOT_URLCONF=shipped.ROOT_URLCONF, MIDDLEWARE=shipped.MIDDLEWARE, **values
     ):
         yield tmp_path
+        # Every project shares one worker: leave no queued jobs to the next test.
+        _EXECUTOR.submit(lambda: None).result(timeout=120)
 
 
 def _submit(key, **extra):
