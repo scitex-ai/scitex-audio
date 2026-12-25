@@ -5,7 +5,7 @@
 
 ffmpeg is used instead of PyAV on purpose: a PyAV build that does not
 match the faster-whisper venv fails with an unexpected ``metadata_errors``
-keyword (seen on scitex-compute-04, 2026-12-16). Piping raw f32le from the
+keyword (seen on a Linux server, 2026-12-16). Piping raw f32le from the
 ffmpeg binary has no such coupling and never writes a temp file, so the
 decoded audio stays in memory only.
 """
