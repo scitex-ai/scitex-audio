@@ -99,6 +99,20 @@ Every subfolder of the working directory is a project, so `~/meetings/weekly/rec
 belongs to project `weekly`. The same page is served at `/`, and the same
 operations at `/api/v1/audio/`, for the local user.
 
+A write call needs the `csrftoken` cookie of the page, sent back as `X-CSRFToken`,
+and an `Idempotency-Key`, any text that is new for each new request:
+
+```bash
+URL=http://127.0.0.1:31302; JAR=$(mktemp)
+curl -s -o /dev/null -c "$JAR" "$URL/?project=weekly"
+TOKEN=$(awk '$6 == "csrftoken" {print $7}' "$JAR")
+curl -X POST -b "$JAR" -H "X-CSRFToken: $TOKEN" -H "Idempotency-Key: weekly-rec-1" \
+  -d project=weekly -d audio=rec.mp3 $URL/api/v1/audio/transcriptions/submit
+```
+
+- **Repeated requests:** a request with the same `Idempotency-Key` gets the first answer
+  again and starts nothing, for a day and across restarts. The answers are kept in
+  `<working dir>/.scitex/audio/runtime/idempotency/`.
 - **Port:** fixed at 31302 and never moved to a free port. 31293 is the relay.
 - **Bind address:** binds to 127.0.0.1. The server performs no authentication of its own.
 
