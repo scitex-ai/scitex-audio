@@ -95,8 +95,8 @@ scitex-audio gui status --json
 scitex-audio gui stop -y
 ```
 
-Every subfolder of the working directory is a project, so `~/meetings/seri/rec.mp3`
-belongs to project `seri`. The same page is served at `/`, and the same
+Every subfolder of the working directory is a project, so `~/meetings/weekly/rec.mp3`
+belongs to project `weekly`. The same page is served at `/`, and the same
 operations at `/api/v1/audio/`, for the local user.
 
 - **Port:** fixed at 31302 and never moved to a free port. 31293 is the relay.
