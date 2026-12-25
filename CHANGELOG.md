@@ -36,6 +36,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The Web API of the standalone server (`scitex-audio gui serve`) accepts write calls such as
+  `POST /api/v1/audio/transcriptions/submit`. They were refused with 503 `idempotency storage is
+  not configured`. The same request sent twice, also at the same moment or after a restart of the
+  server, starts one job and gets the first answer again. The answers are kept for a day in
+  `<working dir>/.scitex/audio/runtime/idempotency/`; if that folder cannot be written, the
+  answer says so and nothing is started. (#72)
 - Running the tests no longer writes a `.pth` file into the site-packages of the
   environment. That file stayed there afterwards, and every start of Python printed
   an error where `coverage` was not installed. Child processes are now measured by
