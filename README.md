@@ -300,10 +300,11 @@ curl -H "Authorization: Bearer $TOKEN" \
 Without a host, `scitex-audio gui open --working-dir ~/meetings` (or
 `gui serve` in the foreground) runs the Audio App on `127.0.0.1:31302`; each
 subfolder of the working directory is a project (`~/meetings/weekly/rec.mp3` →
-project `weekly`). Upload from the page, or submit with the CLI / MCP; the local
-`/api/v1/audio/` read operations work as above, e.g.
+project `weekly`). Upload from the page, or submit with the CLI, MCP or the local
+`/api/v1/audio/`, which serves the same operations, e.g.
 `curl "http://127.0.0.1:31302/api/v1/audio/transcriptions?project=weekly"`.
-See `scitex-audio dev skills get 06_http-api`.
+It needs no bearer token, but `submit` and other write calls need the CSRF cookie
+of the page: `scitex-audio dev skills get 06_http-api` shows the call.
 
 </details>
 
