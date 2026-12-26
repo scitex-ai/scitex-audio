@@ -14,6 +14,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   words are found. Off by default. `check_speech(audio, text)` does the same for a recording that
   exists already. Japanese is compared by its reading. New extra: `scitex-audio[round-trip]`.
 
+### Fixed
+
+- **A known number of speakers no longer puts nearly everybody into one speaker.** In a
+  long meeting of two people `--speakers 2` could give one of them only about 2 % of the speech. The voices are now counted freely and joined down to the known number, weighing talk
+  time and difference. A speaker with less than 5 % of the speech is named under `issues`.
+
 ### Changed
 
 - `skills` is scitex-dev's shared `skills_click_group`, now under
