@@ -100,6 +100,37 @@ class ElevenLabsTTS(BaseTTS):
         return True
 
     @property
+    def has_api_key(self) -> bool:
+        """Whether a credential is configured (boolean only, never the value)."""
+        return bool(self.api_key)
+
+    def require_api_key(self) -> None:
+        """Fail closed when no credential is configured (never echoes it)."""
+        if not self.api_key:
+            raise ValueError(
+                "ElevenLabs API key is not configured. Set "
+                "SCITEX_AUDIO_ELEVENLABS_API_KEY or ELEVENLABS_API_KEY, "
+                "or pass api_key= explicitly."
+            )
+
+    def describe_request(self, text: str) -> dict:
+        """Canonical request description (pure, offline, no secrets)."""
+        from .._tts_artifacts import describe_request as _describe
+
+        return _describe(
+            backend=self.name,
+            text=text,
+            voice_id=self._get_voice_id(self.config.get("voice")),
+            params={
+                "model_id": self.model_id,
+                "output_format": "mp3_44100_128",
+                "similarity_boost": self.similarity_boost,
+                "speed": self.speed,
+                "stability": self.stability,
+            },
+        )
+
+    @property
     def client(self):
         """Lazy-load ElevenLabs client."""
         if self._client is None:
@@ -122,6 +153,9 @@ class ElevenLabsTTS(BaseTTS):
 
     def synthesize(self, text: str, output_path: str) -> Path:
         """Synthesize text using ElevenLabs API."""
+        # Fail closed on the real path; injected clients stay key-free for tests.
+        if self._client is None:
+            self.require_api_key()
         voice_id = self._get_voice_id(self.config.get("voice"))
 
         audio = self.client.text_to_speech.convert(
@@ -151,10 +185,13 @@ class ElevenLabsTTS(BaseTTS):
             for name, vid in self.VOICES.items()
         ]
 
-        # Try to get custom voices
+        # Try to get custom voices (sorted for determinism)
         try:
             response = self.client.voices.get_all()
-            for v in response.voices:
+            custom = sorted(
+                response.voices, key=lambda v: (v.name, v.voice_id)
+            )
+            for v in custom:
                 voices.append(
                     {
                         "name": v.name,

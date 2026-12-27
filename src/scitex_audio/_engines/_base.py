@@ -113,6 +113,104 @@ class BaseTTS(ABC):
         """Whether this backend requires internet connection."""
         return False
 
+    # ------------------------------------------------------------------ #
+    # Deterministic / key-safe / artifact-verifiable contract              #
+    # ------------------------------------------------------------------ #
+    def _safe_config(self) -> dict:
+        """Config minus any secret-bearing keys (never persisted)."""
+        from .._tts_artifacts import SECRET_KEY_SUBSTRINGS
+
+        return {
+            key: value
+            for key, value in getattr(self, "config", {}).items()
+            if not any(sub in str(key).lower() for sub in SECRET_KEY_SUBSTRINGS)
+        }
+
+    def __repr__(self) -> str:
+        """Key-safe repr: presence flag only, never the credential value."""
+        from .._tts_artifacts import redacted_presence
+
+        parts = [f"backend={self.name!r}"]
+        safe = self._safe_config()
+        if "voice" in safe:
+            parts.append(f"voice={safe['voice']!r}")
+        if hasattr(self, "api_key"):
+            presence = redacted_presence(getattr(self, "api_key"))
+            parts.append(f"api_key={presence!r}" if presence else "api_key=None")
+        return f"{type(self).__name__}({', '.join(parts)})"
+
+    def describe_request(self, text: str) -> dict:
+        """Canonical request description (pure, offline, no secrets).
+
+        Engines override to report their resolved voice + parameters.
+        The default reports the key-stripped config so every backend —
+        including future ones — is deterministic and key-safe.
+        """
+        from .._tts_artifacts import describe_request as _describe
+
+        return _describe(
+            backend=self.name,
+            text=text,
+            voice_id=None,
+            params=self._safe_config(),
+        )
+
+    def fingerprint(self, text: str) -> str:
+        """Stable request fingerprint for ``text`` under current settings."""
+        from .._tts_artifacts import request_fingerprint
+
+        return request_fingerprint(self.describe_request(text))
+
+    def synthesize_with_manifest(
+        self,
+        text: str,
+        output_path: str,
+        manifest_path: Optional[str] = None,
+    ) -> dict:
+        """Synthesize audio plus a verifiable ``.json`` sidecar manifest.
+
+        Returns ``{"audio_path", "manifest_path", "sha256", "fingerprint"}``.
+        The manifest never contains credentials.
+        """
+        from .._tts_artifacts import (
+            build_manifest,
+            contains_secret,
+            request_fingerprint,
+            sha256_file,
+            write_manifest,
+        )
+
+        out_path = Path(self.synthesize(text, str(output_path)))
+        description = self.describe_request(text)
+        if contains_secret(description):
+            raise ValueError("refusing to write a manifest containing credentials")
+        try:
+            from importlib.metadata import version as _pkg_version
+
+            engine_version = _pkg_version("scitex-audio")
+        except Exception:
+            engine_version = None
+        manifest = build_manifest(
+            backend=self.name,
+            text=text,
+            voice_id=description.get("voice_id"),
+            params=description.get("params", {}),
+            audio_path=out_path,
+            engine_version=engine_version,
+        )
+        # Self-consistency: fingerprint of the description == manifest's.
+        assert manifest["fingerprint"] == request_fingerprint(description)
+        manifest_out = (
+            Path(manifest_path) if manifest_path else out_path.with_suffix(".json")
+        )
+        write_manifest(manifest, manifest_out)
+        return {
+            "audio_path": out_path,
+            "manifest_path": manifest_out,
+            "sha256": sha256_file(out_path),
+            "fingerprint": manifest["fingerprint"],
+        }
+
     def speak(
         self,
         text: str,

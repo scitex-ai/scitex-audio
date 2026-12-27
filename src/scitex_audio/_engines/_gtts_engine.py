@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from ._base import BaseTTS
 
@@ -88,20 +88,38 @@ class GoogleTTS(BaseTTS):
     def requires_internet(self) -> bool:
         return True
 
+    def resolve_lang(self, voice: Optional[str] = None) -> str:
+        """Resolve a voice/lang override to a language code (pure)."""
+        lang = voice if voice is not None else self.config.get("voice", self.lang)
+        if lang in self.LANGUAGES:
+            return lang
+        lowered = str(lang).lower()
+        for code, name in self.LANGUAGES.items():
+            if name.lower() == lowered:
+                return code
+        return str(lang)
+
+    def describe_request(self, text: str) -> dict:
+        """Canonical request description (pure, offline, no secrets)."""
+        from .._tts_artifacts import describe_request as _describe
+
+        return _describe(
+            backend=self.name,
+            text=text,
+            voice_id=self.resolve_lang(),
+            params={
+                "lang": self.resolve_lang(),
+                "slow": self.slow,
+                "speed": self.config.get("speed", self.speed),
+            },
+        )
+
     def synthesize(self, text: str, output_path: str) -> Path:
         """Synthesize text using Google TTS with optional speed control."""
         gTTS = self._resolve_gtts()
 
-        # Get language from config or use default
-        lang = self.config.get("voice", self.lang)
-        if lang in self.LANGUAGES:
-            pass  # Valid language code
-        elif lang.lower() in [l.lower() for l in self.LANGUAGES.values()]:
-            # Convert language name to code
-            for code, name in self.LANGUAGES.items():
-                if name.lower() == lang.lower():
-                    lang = code
-                    break
+        # Resolved language code (shared with describe_request for determinism)
+        lang = self.resolve_lang()
 
         # Get speed from config or use instance default
         speed = self.config.get("speed", self.speed)

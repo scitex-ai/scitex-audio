@@ -132,6 +132,102 @@ class TTS:
         self._client = client
         self._client_factory = client_factory
 
+    def __repr__(self) -> str:
+        """Key-safe repr: presence flag only, never the credential value."""
+        from ._tts_artifacts import redacted_presence
+
+        presence = redacted_presence(self.api_key)
+        key_part = f"api_key={presence!r}" if presence else "api_key=None"
+        return (
+            f"{type(self).__name__}(backend='elevenlabs', "
+            f"voice_id={self.config.voice_id!r}, "
+            f"model_id={self.config.model_id!r}, {key_part})"
+        )
+
+    @property
+    def has_api_key(self) -> bool:
+        """Whether a credential is configured (boolean only, never the value)."""
+        return bool(self.api_key)
+
+    def require_api_key(self) -> None:
+        """Fail closed when no credential is configured (never echoes it)."""
+        if not self.api_key:
+            raise ValueError(
+                "ElevenLabs API key is not configured. Set "
+                "SCITEX_AUDIO_ELEVENLABS_API_KEY or ELEVENLABS_API_KEY, "
+                "or pass api_key= explicitly."
+            )
+
+    def describe_request(self, text: str) -> dict:
+        """Canonical request description (pure, offline, no secrets)."""
+        from ._tts_artifacts import describe_request as _describe
+
+        return _describe(
+            backend="elevenlabs",
+            text=text,
+            voice_id=self.config.voice_id,
+            params={
+                "model_id": self.config.model_id,
+                "output_format": self.config.output_format,
+                "similarity_boost": self.config.similarity_boost,
+                "speed": self.config.speed,
+                "stability": self.config.stability,
+                "style": self.config.style,
+            },
+        )
+
+    def fingerprint(self, text: str) -> str:
+        """Stable request fingerprint for ``text`` under current settings."""
+        from ._tts_artifacts import request_fingerprint
+
+        return request_fingerprint(self.describe_request(text))
+
+    def synthesize_with_manifest(
+        self,
+        text: str,
+        output_path: str,
+        manifest_path: Optional[str] = None,
+        play: bool = False,
+    ) -> dict:
+        """Speak + write a verifiable ``.json`` sidecar manifest.
+
+        Returns ``{"audio_path", "manifest_path", "sha256", "fingerprint"}``.
+        The manifest never contains credentials.
+        """
+        from pathlib import Path as _Path
+
+        from ._tts_artifacts import (
+            build_manifest,
+            contains_secret,
+            request_fingerprint,
+            sha256_file,
+            write_manifest,
+        )
+
+        out = self.speak(text=text, output_path=str(output_path), play=play)
+        out_path = _Path(out) if not isinstance(out, _Path) else out
+        description = self.describe_request(text)
+        if contains_secret(description):
+            raise ValueError("refusing to write a manifest containing credentials")
+        manifest = build_manifest(
+            backend="elevenlabs",
+            text=text,
+            voice_id=description.get("voice_id"),
+            params=description.get("params", {}),
+            audio_path=out_path,
+        )
+        assert manifest["fingerprint"] == request_fingerprint(description)
+        manifest_out = (
+            _Path(manifest_path) if manifest_path else out_path.with_suffix(".json")
+        )
+        write_manifest(manifest, manifest_out)
+        return {
+            "audio_path": out_path,
+            "manifest_path": manifest_out,
+            "sha256": sha256_file(out_path),
+            "fingerprint": manifest["fingerprint"],
+        }
+
     @property
     def client(self):
         """Lazy-load ElevenLabs client."""
@@ -171,6 +267,9 @@ class TTS:
         -------
             Path to the generated audio file, or None if only played.
         """
+        # Fail closed on the real path; injected clients stay key-free for tests.
+        if self._client is None and self._client_factory is None:
+            self.require_api_key()
         # Determine voice
         vid = voice_id or self.config.voice_id
         if voice_name and not voice_id:

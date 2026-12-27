@@ -123,6 +123,28 @@ class LuxTTS(BaseTTS):
     def name(self) -> str:
         return "luxtts"
 
+    def describe_request(self, text: str) -> dict:
+        """Canonical request description (pure, offline, no secrets)."""
+        from .._tts_artifacts import describe_request as _describe
+
+        return _describe(
+            backend=self.name,
+            text=text,
+            voice_id=self.config.get("voice", self._reference_audio),
+            params={
+                "device": self._device,
+                "model_id": self._model_id,
+                "num_steps": self.num_steps,
+                "ref_duration": self.ref_duration,
+                "reference_audio": self._reference_audio,
+                "return_smooth": self.return_smooth,
+                "rms": self.rms,
+                "speed": self.config.get("speed", self.speed),
+                "t_shift": self.t_shift,
+                "trim_start": self._trim_start,
+            },
+        )
+
     @property
     def requires_internet(self) -> bool:
         # Only for initial model download from HuggingFace

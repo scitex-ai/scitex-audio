@@ -56,6 +56,21 @@ class SystemTTS(BaseTTS):
     def name(self) -> str:
         return "pyttsx3"
 
+    def describe_request(self, text: str) -> dict:
+        """Canonical request description (pure, offline, no secrets)."""
+        from .._tts_artifacts import describe_request as _describe
+
+        return _describe(
+            backend=self.name,
+            text=text,
+            voice_id=self.config.get("voice", self.voice),
+            params={
+                "rate": self.rate,
+                "volume": self.volume,
+                "voice": self.config.get("voice", self.voice),
+            },
+        )
+
     @property
     def engine(self):
         """Lazy-load pyttsx3 engine."""
@@ -118,17 +133,20 @@ class SystemTTS(BaseTTS):
         self.engine.runAndWait()
 
     def get_voices(self) -> List[dict]:
-        """Get available system voices."""
+        """Get available system voices (sorted by name for determinism)."""
         voices = self.engine.getProperty("voices")
-        return [
-            {
-                "name": v.name,
-                "id": v.id,
-                "type": "system",
-                "languages": getattr(v, "languages", []),
-            }
-            for v in voices
-        ]
+        return sorted(
+            [
+                {
+                    "name": v.name,
+                    "id": v.id,
+                    "type": "system",
+                    "languages": getattr(v, "languages", []),
+                }
+                for v in voices
+            ],
+            key=lambda v: (v["name"], v["id"]),
+        )
 
 
 # EOF

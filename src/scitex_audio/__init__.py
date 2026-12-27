@@ -103,6 +103,14 @@ def check_wsl_audio() -> dict:
 from ._audio_check import check_local_audio_available
 from ._env_registry import generate_template as generate_env_template
 from ._stt import available_models, find_whisper_cli, find_whisper_model, transcribe
+from ._tts_artifacts import (
+    build_manifest,
+    describe_request,
+    deterministic_filename,
+    request_fingerprint,
+    sha256_file,
+    verify_artifact,
+)
 from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 if _TYPE_CHECKING:
@@ -211,6 +219,13 @@ __all__ = [
     "find_whisper_cli",
     "find_whisper_model",
     "available_models",
+    # Speech files that can be checked against their request
+    "build_manifest",
+    "describe_request",
+    "deterministic_filename",
+    "request_fingerprint",
+    "sha256_file",
+    "verify_artifact",
     # Transcription + speaker identification (faster-whisper / sherpa-onnx)
     "transcribe_audio",
     "diarize",
