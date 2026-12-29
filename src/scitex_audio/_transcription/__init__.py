@@ -47,7 +47,10 @@ from ._sherpa import SherpaOnnxEngine, ensure_diarization_models
 from ._transcribe import transcribe_audio
 from ._writers import format_transcript, save_transcript
 
+from ._cut import cut_recording
+
 __all__ = [
+    "cut_recording",
     "transcribe_audio",
     "diarize",
     "merge_diarization",
