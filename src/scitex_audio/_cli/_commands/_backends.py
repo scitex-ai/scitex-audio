@@ -44,6 +44,14 @@ def register(group):
                     )
                     click.echo(f"  {i}. {b}: {status}")
 
+                status = (
+                    click.style("available", fg="green")
+                    if "kokoro" in backends
+                    else click.style("not set up", fg="red")
+                )
+                click.echo("\nOnly by name:")
+                click.echo(f"  kokoro (Japanese): {status}")
+
                 if not backends:
                     click.echo()
                     click.secho("No backends available!", fg="red")

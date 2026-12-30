@@ -95,11 +95,38 @@ speak("Bonjour", backend="gtts", voice="fr")
 speak("Save this", output_path="output.mp3", play=False)
 ```
 
+### Japanese, offline, with checked readings
+
+```python
+from scitex_audio import check_japanese_readings, check_speech, speak
+
+text = "数を数えると、2 日分で 110 件です。"
+check_japanese_readings(text)["doubts"]              # [] or the words to look at
+speak(text, backend="kokoro", output_path="speech.wav", play=False)
+check_speech("speech.wav", text)["differences"]      # needs scitex-audio[round-trip]
+```
+
+The `kokoro` voice needs `pip install "scitex-audio[all]"` (Python 3.12 and below) and a
+folder with `kokoro-v1.0.onnx` and `voices-v1.0.bin`
+([release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)), named
+in `SCITEX_AUDIO_KOKORO_MODEL_DIR`. Nothing is downloaded. While a reading is in doubt it
+does not speak and names the word; settle it with `readings={"数": "カズ"}`.
+
+Two checks are needed, because each misses what the other finds:
+
+| Check | When | Finds | Misses |
+|---|---|---|---|
+| `check_japanese_readings(text)` | before speaking | a wrong reading that turns back into the same kanji: 数 (かず) said as すう | a word that is read right but sounds like another one |
+| `check_speech(audio, text)` | after speaking | words that a listener takes for another word | 数 said as すう: it is transcribed as 数 again |
+
 ## Installation
 
 ```bash
 uv pip install "scitex-audio[all]"
 ```
+
+`[all]` takes about 8.2 GB on Linux, 4.5 GB of it GPU libraries of PyTorch. The small install is
+`scitex-audio` alone (about 1.4 GB); add single extras as you need them.
 
 Requires Python >= 3.10. `ffmpeg` must be on PATH for transcription.
 
@@ -143,7 +170,7 @@ flowchart LR
     Dia --> Out[(txt / srt / json / md / docx)]
     CLI & PY & MCP --> Speak[speak]
     Speak --> Sel{backend}
-    Sel --> TTS[ElevenLabs / LuxTTS / gTTS / pyttsx3]
+    Sel --> TTS[ElevenLabs / LuxTTS / gTTS / pyttsx3 / Kokoro]
     TTS --> Relay[relay :31293] --> Spk[(speakers / .mp3)]
 ```
 
@@ -186,6 +213,7 @@ scitex-audio diarize-audio meeting.mp3 --speakers 4
 scitex-audio transcription submit meeting.mp3 --speakers 4
 scitex-audio speak-text "Hello world"
 scitex-audio speak-text "Bonjour" -b gtts -v fr
+scitex-audio speak-text "これは B 案です。" -b kokoro --reading B=ビー
 scitex-audio list-backends                    # TTS backends
 scitex-audio validate-backends                # audio output status (WSL)
 scitex-audio stop-playback
@@ -437,6 +465,7 @@ The SciTeX system follows the Four Freedoms for Research below, inspired by [the
 ## Acknowledgements
 
 - [LuxTTS](https://github.com/ysharma3501/LuxTTS) — open-source, offline TTS engine with voice cloning support
+- [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [misaki](https://github.com/hexgrad/misaki) — Japanese voice and its phonemes (Apache-2.0); [credit to show](https://scitex-audio.readthedocs.io/en/latest/backends.html#credit-to-show) when you publish its speech
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — local speech recognition and speaker diarization
 
 ---

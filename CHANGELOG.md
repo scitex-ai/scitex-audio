@@ -9,6 +9,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `kokoro` backend: a Japanese voice that works offline (Kokoro v1.0 on onnxruntime). It speaks
+  only when asked for by name (`speak(text, backend="kokoro")`, `speak-text -b kokoro`), never
+  falls back to another voice, and refuses to speak while a reading is in doubt, naming the word.
+  The model folder comes from `SCITEX_AUDIO_KOKORO_MODEL_DIR` and is never downloaded. Give
+  readings with `readings={"数": "カズ"}` or `--reading 数=カズ`. Needs `scitex-audio[all]`
+  (Python 3.12 and below, as `misaki`).
+- `normalize_japanese(text, readings=None)` writes numbers with their counters as they are spoken
+  (6 件 as ロッケン, 2 日分 as フツカブン, 3 分の 1 as サンブンノイチ), in digits or in kanji (三件, 十四人), and
+  `check_japanese_readings(text, readings=None)` lists words whose reading is in doubt, by comparing
+  the voice's reading with OpenJTalk and Sudachi.
 - `speak(..., round_trip=True)` and `scitex-audio speak-text --round-trip` transcribe the speech
   again on this machine and list where it sounds different from the text, so that wrongly read
   words are found. Off by default. `check_speech(audio, text)` does the same for a recording that

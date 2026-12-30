@@ -15,14 +15,15 @@ Entry point: `scitex-audio`
 scitex-audio speak TEXT [OPTIONS]
 
 Options:
-  -b, --backend [pyttsx3|gtts|luxtts|elevenlabs]
+  -b, --backend [pyttsx3|gtts|luxtts|elevenlabs|kokoro]
                           TTS backend (auto-selects with fallback if not set)
   -v, --voice TEXT        Voice name, ID, or language code
   -o, --output PATH       Save audio to file
   --no-play               Don't play audio (only save)
   -r, --rate INTEGER      Speech rate in WPM (pyttsx3 only, default: 150)
   -s, --speed FLOAT       Speed multiplier (gtts only, e.g., 1.5)
-  --no-fallback           Disable backend fallback on error
+  --no-fallback           Disable backend fallback on error (kokoro never falls back)
+  --reading WORD=KATAKANA How a Japanese word is read (kokoro only, repeatable)
   --json                  Output as structured JSON
 
 Examples:
@@ -32,6 +33,7 @@ Examples:
   scitex-audio speak "Fast speech" --backend pyttsx3 --rate 200
   scitex-audio speak "Slow speech" --backend gtts --speed 0.8
   scitex-audio speak "Hello" --json
+  scitex-audio speak-text "これは B 案です" -b kokoro --reading B=ビー -o speech.wav --no-play
 ```
 
 ## backends — list available TTS backends

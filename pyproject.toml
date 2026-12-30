@@ -8,6 +8,7 @@ version = "0.4.3"
 description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"
+license-files = ["LICENSE", "docs/licenses/Kokoro-Apache-2.0.txt"]
 requires-python = ">=3.10"
 authors = [
     { name = "Yusuke Watanabe", email = "ywatanabe@scitex.ai" },
@@ -129,6 +130,21 @@ all = [
     "scitex-audio[diarize]",
     "scitex-audio[server]",
     "scitex-audio[docx]",
+    # Japanese voice (backend kokoro, offline) and the check of its readings, about 600 MB.
+    # Not in [dev]: tests that need them are skipped. The model is no package: see
+    # SCITEX_AUDIO_KOKORO_MODEL_DIR.
+    "onnxruntime",
+    # misaki has no release for Python 3.13: there kokoro says so and does not speak.
+    # Its [ja] extra is not used: it brings the plain pyopenjtalk and unidic, whose
+    # dictionaries have to be downloaded separately.
+    "misaki>=0.9.4; python_version < '3.13'",
+    "fugashi",
+    "jaconv",
+    "mojimoji; python_version < '3.13'",
+    "unidic-lite",
+    "pyopenjtalk-plus>=0.4.1",
+    "sudachipy",
+    "sudachidict-core",
 ]
 
 [project.scripts]

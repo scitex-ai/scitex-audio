@@ -106,13 +106,15 @@ def check_speech(
 
     ``audio`` and ``transcribe_options`` (``model``, ``device``, ``backend`` ...) are
     those of :func:`scitex_audio.transcribe_audio`. See :func:`compare_speech` for the
-    result.
+    result. By default, faster-whisper uses a local or cached model. Pass a local
+    folder as ``model`` to select the recognizer assets, or opt in to fetching with
+    ``local_files_only=False``.
     """
     from ._transcribe import transcribe_audio
 
     if language is None and _JAPANESE.search(text):
         language = "ja"
-    options = {"on_loop": "ignore", **transcribe_options}
+    options = {"on_loop": "ignore", "local_files_only": True, **transcribe_options}
     heard = transcribe_audio(audio, language=language, **options).text
     return compare_speech(text, heard, reading)
 

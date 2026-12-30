@@ -28,6 +28,7 @@ class TTSBackend:
     GTTS = "gtts"
     PYTTSX3 = "pyttsx3"
     LUXTTS = "luxtts"
+    KOKORO = "kokoro"
     EDGE = "edge"  # Future: edge-tts
 
     @classmethod

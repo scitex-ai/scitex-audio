@@ -50,6 +50,7 @@ def audio(ctx, help_recursive, as_json):
     Backends (fallback order):
       elevenlabs - ElevenLabs (paid, high quality)
       luxtts     - LuxTTS (open-source, offline, voice-cloning)
+      kokoro     - Kokoro (Japanese, offline, checks its readings; only by name)
       gtts       - Google TTS (free, needs internet)
       pyttsx3    - System TTS (offline, free)
 

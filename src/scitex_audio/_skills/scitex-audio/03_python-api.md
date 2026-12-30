@@ -41,6 +41,33 @@ Needs `pip install 'scitex-audio[round-trip]'`. Runs on this machine. A differen
 the recognizer mishears too, so listen before you change the text. No difference is no proof
 either: 数 spoken as すう instead of かず is written 数 again.
 
+## Japanese: is every word read right?
+
+```python
+from scitex_audio import normalize_japanese, check_japanese_readings, speak
+
+normalize_japanese("2 日分のデータ 110 件")          # 'フツカブンのデータ ヒャクジュッケン'
+r = check_japanese_readings("これは B 案です")        # ok, kana, doubts, unreadable
+r["unreadable"]                                     # ['B']: the voice would leave it out
+speak("これは B 案です", backend="kokoro", readings={"B": "ビー"})
+```
+
+`doubts` holds the words that OpenJTalk and Sudachi both read in another way than the voice:
+`{"word", "voice", "dictionaries"}`. `speak(..., backend="kokoro")` raises `ReadingInDoubtError`
+while there are any. Write readings in katakana. Numbers with a counter may be in digits or in
+kanji (二日分, 三件); where the kanji can be another word (一行, 一人前, 三人組, 二三日) they are left
+to the dictionaries.
+
+No doubt is no proof: all three can be wrong in the same way. Known misses, give a reading:
+辛い (カライ), 市場 (イチバ), 人気のない (ヒトケ), 生物 as food (ナマモノ), 表に出る (オモテ).
+
+Two checks are needed, because each misses what the other finds:
+
+| Check | When | Finds | Misses |
+|---|---|---|---|
+| `check_japanese_readings(text)` | before speaking | a wrong reading that turns back into the same kanji: 数 (かず) said as すう | a word that is read right but sounds like another one |
+| `check_speech(audio, text)` | after speaking | words that a listener takes for another word | 数 said as すう: it is transcribed as 数 again |
+
 ## STT (speech-to-text, whisper.cpp)
 
 ```python

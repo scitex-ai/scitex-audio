@@ -6,8 +6,28 @@ import sys
 import click
 
 
+def _parse_readings(ctx, param, values):
+    """``数=カズ`` pairs as a dict."""
+    readings = {}
+    for value in values:
+        word, equals, kana = value.partition("=")
+        if not (word and equals and kana):
+            raise click.BadParameter(f"write WORD=KATAKANA, not {value!r}")
+        readings[word] = kana
+    return readings
+
+
 def build_speak_kwargs(
-    text, backend, voice, output, no_play, rate, speed, no_fallback, round_trip=False
+    text,
+    backend,
+    voice,
+    output,
+    no_play,
+    rate,
+    speed,
+    no_fallback,
+    round_trip=False,
+    readings=None,
 ):
     """Translate ``speak-text`` CLI options into ``speak()`` kwargs.
 
@@ -32,6 +52,8 @@ def build_speak_kwargs(
         kwargs["speed"] = speed
     if round_trip:
         kwargs["round_trip"] = True
+    if readings:
+        kwargs["readings"] = readings
     return kwargs
 
 
@@ -41,7 +63,7 @@ def register(group):
     @click.option(
         "--backend",
         "-b",
-        type=click.Choice(["pyttsx3", "gtts", "luxtts", "elevenlabs"]),
+        type=click.Choice(["pyttsx3", "gtts", "luxtts", "elevenlabs", "kokoro"]),
         help="TTS backend (auto-selects with fallback if not specified)",
     )
     @click.option("--voice", "-v", help="Voice name, ID, or language code")
@@ -62,6 +84,14 @@ def register(group):
         help="Transcribe the speech again and show where it differs from the text",
     )
     @click.option(
+        "--reading",
+        "readings",
+        multiple=True,
+        metavar="WORD=KATAKANA",
+        callback=_parse_readings,
+        help="How a Japanese word is read (kokoro only, repeatable)",
+    )
+    @click.option(
         "--json",
         "as_json",
         is_flag=True,
@@ -77,6 +107,7 @@ def register(group):
         speed,
         no_fallback,
         round_trip,
+        readings,
         as_json,
     ):
         """
@@ -90,6 +121,7 @@ def register(group):
           scitex-audio speak "Fast speech" --backend pyttsx3 --rate 200
           scitex-audio speak "Slow speech" --backend gtts --speed 0.8
           scitex-audio speak "Hello" --json
+          scitex-audio speak-text "数を数える" -b kokoro --reading 数える=カゾエル
         """
         import warnings
 
@@ -97,6 +129,9 @@ def register(group):
 
         warnings.filterwarnings("ignore", category=DeprecationWarning)
         slogging.getLogger("httpx").setLevel(slogging.WARNING)
+
+        if readings and backend != "kokoro":
+            raise click.UsageError("--reading needs --backend kokoro")
 
         kwargs = build_speak_kwargs(
             text,
@@ -108,6 +143,7 @@ def register(group):
             speed,
             no_fallback,
             round_trip,
+            readings,
         )
 
         if as_json:

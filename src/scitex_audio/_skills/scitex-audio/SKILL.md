@@ -86,6 +86,13 @@ scitex-audio dev skills list              # List skill pages
 ```
 
 
+## Japanese narration
+
+Use `backend="kokoro"` (offline) and both checks: `check_japanese_readings` before speaking finds
+a wrong reading that turns back into the same kanji (数 as すう); `check_speech` afterwards finds
+words that sound like another word. Do not write an own speaking script. See
+[03_python-api](03_python-api.md).
+
 ## Environment
 
 - [20_env-vars.md](20_env-vars.md) — SCITEX_* env vars read by scitex-audio at runtime

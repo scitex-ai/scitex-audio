@@ -3,6 +3,7 @@
 
 import click
 import pytest
+from click.testing import CliRunner
 
 from scitex_audio._cli._commands._speak import build_speak_kwargs, register
 
@@ -59,6 +60,23 @@ class TestBuildSpeakKwargs:
         # Assert
         assert kwargs["round_trip"] is True
 
+    def test_readings_absent_by_default(self):
+        # Arrange
+        # Act
+        kwargs = build_speak_kwargs("hi", None, None, None, False, None, None, False)
+        # Assert
+        assert "readings" not in kwargs
+
+    def test_readings_included_when_given(self):
+        # Arrange
+        readings = {"数": "カズ"}
+        # Act
+        kwargs = build_speak_kwargs(
+            "数", "kokoro", None, None, False, None, None, False, readings=readings
+        )
+        # Assert
+        assert kwargs["readings"] == readings
+
     def test_backend_included_when_set(self):
         # Arrange
         # Act
@@ -112,6 +130,24 @@ class TestRegister:
         register(group)
         # Assert
         assert "speak-text" in group.commands
+
+
+class TestReadingOption:
+    @pytest.mark.parametrize(
+        "options, message",
+        [
+            (["-b", "kokoro", "--reading", "カズ"], "WORD=KATAKANA"),
+            (["--reading", "数=カズ"], "--backend kokoro"),
+        ],
+    )
+    def test_a_reading_that_cannot_be_used_is_refused(self, options, message):
+        # Arrange
+        group = click.Group()
+        register(group)
+        # Act
+        result = CliRunner().invoke(group, ["speak-text", "数", *options])
+        # Assert
+        assert result.exit_code == 2 and message in result.output
 
 
 if __name__ == "__main__":
