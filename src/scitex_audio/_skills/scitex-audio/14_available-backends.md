@@ -9,6 +9,8 @@ tags: [scitex-audio-available-backends]
 
 Fallback order (auto-selection): `elevenlabs` -> `luxtts` -> `gtts` -> `pyttsx3`
 
+`kokoro` (Japanese) speaks only when it is asked for by name, and never falls back.
+
 ## Summary table
 
 | Backend | Key | Quality | Offline | Speed range | Requires |
@@ -17,6 +19,7 @@ Fallback order (auto-selection): `elevenlabs` -> `luxtts` -> `gtts` -> `pyttsx3`
 | LuxTTS | `luxtts` | High | Yes | 2.0x default | `pip install git+https://github.com/ysharma3501/LuxTTS.git` |
 | Google TTS | `gtts` | Medium | No | 1.5x default | `pip install gTTS` |
 | System TTS | `pyttsx3` | Basic | Yes | rate in WPM | `pip install pyttsx3` + espeak-ng |
+| Kokoro (Japanese) | `kokoro` | High | Yes | `pace` in morae a minute | `pip install 'scitex-audio[kokoro]'` + model folder |
 
 ## ElevenLabsTTS
 
@@ -105,6 +108,30 @@ Platform support:
 - macOS: NSSpeechSynthesizer (built-in)
 
 Install: `pip install scitex-audio[pyttsx3]`
+
+## KokoroTTS (Japanese, offline)
+
+```python
+from scitex_audio import KokoroTTS
+
+tts = KokoroTTS(
+    voice="jf_alpha:0.62+jf_tebukuro:0.38",   # one voice of the model, or a blend
+    readings={"数": "カズ"},                    # readings in katakana
+    pace=430,               # morae a minute to aim at (model speed 0.9 to 1.4); None: its own
+    model_dir=None,         # reads SCITEX_AUDIO_KOKORO_MODEL_DIR
+    num_threads=4,
+)
+tts.speak("数は 6 件です。")
+```
+
+- Environment: `SCITEX_AUDIO_KOKORO_MODEL_DIR`, a folder with `kokoro-v1.0.onnx` and
+  `voices-v1.0.bin` from https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0.
+  Nothing is downloaded; a missing file is an error.
+- Raises `ReadingInDoubtError` before speaking and names each word, see
+  [03_python-api](03_python-api.md). It speaks on this machine, not over the relay.
+- `speed` and `rate` have no effect, use `pace`.
+
+Install: `pip install 'scitex-audio[kokoro]'` (Python 3.12 and below, as `misaki`)
 
 ## Installing all backends
 

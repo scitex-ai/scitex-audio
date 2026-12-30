@@ -35,6 +35,7 @@ with a once-per-shell warning until v0.5.0 — use the canonical names above.
 ```bash
 scitex-audio speak-text "Hello world"
 scitex-audio speak-text "Use ElevenLabs" --backend elevenlabs --voice Rachel
+scitex-audio speak-text "これは B 案です" -b kokoro --reading B=ビー   # Japanese, offline
 scitex-audio list-backends
 scitex-audio validate-backends
 scitex-audio relay --port 31293                   # on the laptop hosting speakers

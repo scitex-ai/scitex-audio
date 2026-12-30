@@ -1,7 +1,8 @@
 Backends
 ========
 
-SciTeX Audio supports four TTS backends with automatic fallback. When no backend
+SciTeX Audio supports four TTS backends with automatic fallback, and a Japanese one
+(Kokoro) that speaks only when it is asked for by name. When no backend
 is specified, the system tries each in order until one succeeds.
 
 Fallback Order
@@ -90,6 +91,32 @@ Offline TTS using the system's speech synthesis engine (espeak on Linux, SAPI5 o
 
    # Linux: install espeak
    apt install espeak-ng
+
+Kokoro (Japanese)
+-----------------
+
+Offline Japanese voice, `Kokoro <https://huggingface.co/hexgrad/Kokoro-82M>`_ v1.0
+(Apache 2.0) on the CPU. It never falls back to another voice, and it refuses to speak
+while the reading of a word is in doubt.
+
+- **Quality:** High (24kHz output)
+- **Cost:** Free
+- **Internet:** Not required; the model is never downloaded
+- **Python:** 3.12 and below
+
+.. code-block:: bash
+
+   pip install "scitex-audio[kokoro]"
+   # a folder with kokoro-v1.0.onnx and voices-v1.0.bin
+   export SCITEX_AUDIO_KOKORO_MODEL_DIR=/path/to/kokoro
+
+.. code-block:: python
+
+   speak("これは B 案です。", backend="kokoro", readings={"B": "ビー"})
+
+Two checks are needed. ``check_japanese_readings(text)`` finds a wrong reading that turns
+back into the same kanji (数 said as すう). ``check_speech(audio, text)`` finds words that
+sound like another word.
 
 Checking Available Backends
 ---------------------------

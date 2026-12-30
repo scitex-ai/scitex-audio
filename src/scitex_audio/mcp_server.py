@@ -99,6 +99,7 @@ if FASTMCP_AVAILABLE:
         fallback: bool = True,
         agent_id: Optional[str] = None,
         signature: bool = False,
+        readings: Optional[dict[str, str]] = None,
     ) -> str:
         """Convert text to speech with fallback (elevenlabs -> luxtts -> gtts -> pyttsx3).
 
@@ -115,7 +116,8 @@ if FASTMCP_AVAILABLE:
 
         Args:
             text: Text to convert to speech
-            backend: TTS backend (elevenlabs, luxtts, gtts, pyttsx3)
+            backend: TTS backend (elevenlabs, luxtts, gtts, pyttsx3; kokoro for
+                Japanese, offline: it refuses to speak a doubtful reading)
             voice: Voice/language
             rate: Speech rate (pyttsx3 only)
             speed: Speed multiplier for gtts (default 1.5)
@@ -124,6 +126,7 @@ if FASTMCP_AVAILABLE:
             fallback: Try next backend on failure
             agent_id: Agent identifier for tracking
             signature: Prepend hostname/project/branch to text
+            readings: kokoro only, words with their katakana: {"数": "カズ"}
         """
         from ._cross_process_lock import AudioPlaybackLock
         from ._speak import speak as tts_speak
@@ -179,6 +182,7 @@ if FASTMCP_AVAILABLE:
                     output_path=output_path,
                     fallback=fallback,
                     # mode=None uses SCITEX_AUDIO_MODE env (default: auto)
+                    **({"readings": readings} if readings else {}),
                 )
             finally:
                 lock.release()

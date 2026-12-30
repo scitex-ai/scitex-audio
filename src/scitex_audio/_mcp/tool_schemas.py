@@ -37,7 +37,7 @@ def get_tool_schemas() -> list[types.Tool]:
                     "backend": {
                         "type": "string",
                         "description": "TTS backend (auto-selects with fallback if not specified)",
-                        "enum": ["elevenlabs", "luxtts", "gtts", "pyttsx3"],
+                        "enum": ["elevenlabs", "luxtts", "gtts", "pyttsx3", "kokoro"],
                     },
                     "voice": {
                         "type": "string",
@@ -100,7 +100,7 @@ def get_tool_schemas() -> list[types.Tool]:
                     "backend": {
                         "type": "string",
                         "description": "TTS backend",
-                        "enum": ["elevenlabs", "luxtts", "gtts", "pyttsx3"],
+                        "enum": ["elevenlabs", "luxtts", "gtts", "pyttsx3", "kokoro"],
                         "default": "gtts",
                     },
                     "voice": {
@@ -146,7 +146,7 @@ def get_tool_schemas() -> list[types.Tool]:
                     "backend": {
                         "type": "string",
                         "description": "TTS backend",
-                        "enum": ["elevenlabs", "luxtts", "gtts", "pyttsx3"],
+                        "enum": ["elevenlabs", "luxtts", "gtts", "pyttsx3", "kokoro"],
                         "default": "gtts",
                     },
                 },

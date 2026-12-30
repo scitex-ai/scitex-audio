@@ -157,8 +157,10 @@ def speak(
 
     Args:
         text: Text to speak.
-        backend: TTS backend ('elevenlabs', 'luxtts', 'gtts', 'pyttsx3').
-                 Auto-selects with fallback if None.
+        backend: TTS backend ('elevenlabs', 'luxtts', 'gtts', 'pyttsx3', 'kokoro').
+                 Auto-selects with fallback if None; 'kokoro' only by name. 'kokoro'
+                 (Japanese) speaks on this machine, never falls back to a voice that
+                 checks no readings, and raises ReadingInDoubtError before speaking.
         voice: Voice name, ID, or language code.
         play: Whether to play the audio.
         output_path: Path to save audio file.
@@ -171,7 +173,7 @@ def speak(
         round_trip: Transcribe the speech again and compare it with ``text``, to find
                  words the voice says wrongly. Off by default: it takes a speech
                  model and time. Always speaks on this machine, not over the relay.
-        **kwargs: Additional backend options.
+        **kwargs: Additional backend options, for 'kokoro' e.g. readings={'数': 'カズ'}.
 
     Returns:
         Dict with: success, played, play_requested, backend, path (if saved), mode;
@@ -195,6 +197,12 @@ def speak(
 
     # Determine mode
     effective_mode = mode or get_mode()
+
+    # Another voice, here or behind the relay, would skip the check of the readings
+    if backend == "kokoro":
+        if mode == "remote":
+            raise ValueError("kokoro speaks on this machine: use mode='local'")
+        effective_mode, fallback = "local", False
 
     if round_trip:
         if mode == "remote":
