@@ -19,6 +19,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   (6 件 as ロッケン, 2 日分 as フツカブン, 3 分の 1 as サンブンノイチ), in digits or in kanji (三件, 十四人), and
   `check_japanese_readings(text, readings=None)` lists words whose reading is in doubt, by comparing
   the voice's reading with OpenJTalk and Sudachi.
+- `cut_recording(...)` and `scitex-audio cut-audio` remove passages from a recording and join the rest
+  into a new file. Cuts move outward to nearby silence when available and report boundaries where no
+  silence was found. The source is read-only. Output transcripts use the new times and omit lines that
+  touch a removed passage.
 - `speak(..., round_trip=True)` and `scitex-audio speak-text --round-trip` transcribe the speech
   again on this machine and list where it sounds different from the text, so that wrongly read
   words are found. Off by default. `check_speech(audio, text)` does the same for a recording that

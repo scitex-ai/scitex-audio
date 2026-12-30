@@ -126,6 +126,7 @@ if _TYPE_CHECKING:
         apply_speaker_names,
         check_speech,
         compare_speech,
+        cut_recording,
         delete_transcription,
         diarize,
         ensure_diarization_models,
@@ -157,6 +158,7 @@ _FROM_TRANSCRIPTION = frozenset(
         "apply_speaker_names",
         "check_speech",
         "compare_speech",
+        "cut_recording",
         "delete_transcription",
         "diarize",
         "ensure_diarization_models",
@@ -228,6 +230,8 @@ __all__ = [
     "find_whisper_cli",
     "find_whisper_model",
     "available_models",
+    # Removing passages from a recording
+    "cut_recording",
     # Transcription + speaker identification (faster-whisper / sherpa-onnx)
     "transcribe_audio",
     "diarize",
