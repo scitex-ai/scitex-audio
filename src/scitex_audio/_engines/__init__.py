@@ -51,7 +51,7 @@ LuxTTS = try_import_optional(
 KokoroTTS = try_import_optional(
     "._kokoro_engine",
     attr="KokoroTTS",
-    extra="kokoro",
+    extra="all",
     pkg="scitex-audio",
     package=__name__,
 )

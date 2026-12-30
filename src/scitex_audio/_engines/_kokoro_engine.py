@@ -37,7 +37,8 @@ LIMIT, JOINED = 509, 400
 PAUSE = 0.3  # seconds between two pieces of a long text
 SLOWEST, FASTEST = 0.9, 1.4  # speeds of the model that sound natural
 
-#: The symbols the model knows (config.json of hexgrad/Kokoro-82M, Apache-2.0).
+#: Adapted from the vocab in hexgrad/Kokoro-82M config.json (Apache-2.0).
+#: SciTeX Audio groups consecutive token IDs into ranges. See LICENSE-Kokoro.
 VOCAB = {
     symbol: first + i
     for first, symbols in {
