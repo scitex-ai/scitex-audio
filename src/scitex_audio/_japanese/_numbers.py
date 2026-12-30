@@ -160,7 +160,7 @@ PERCENT = ("%", "％", "パーセント")
 
 _DIGITS = r"\d+(?:,\d{3}(?!\d))*"
 #: 「分」 can count minutes or portions, but leave words like 「分割」 intact.
-_PORTION = "分(?![担割解析科類布野配岐離断母子散業室館校署隊団会身裂別])"
+_PORTION = "分(?![担割解析科類布野配岐離断母子散業室館校署隊団会身裂別冊法]|音符)"
 _UNIT = "|".join(
     _PORTION if unit == "分" else unit
     for unit in sorted(
