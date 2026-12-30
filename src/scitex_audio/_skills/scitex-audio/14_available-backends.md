@@ -19,7 +19,7 @@ Fallback order (auto-selection): `elevenlabs` -> `luxtts` -> `gtts` -> `pyttsx3`
 | LuxTTS | `luxtts` | High | Yes | 2.0x default | `pip install git+https://github.com/ysharma3501/LuxTTS.git` |
 | Google TTS | `gtts` | Medium | No | 1.5x default | `pip install gTTS` |
 | System TTS | `pyttsx3` | Basic | Yes | rate in WPM | `pip install pyttsx3` + espeak-ng |
-| Kokoro (Japanese) | `kokoro` | High | Yes | `pace` in morae a minute | `pip install 'scitex-audio[kokoro]'` + model folder |
+| Kokoro (Japanese) | `kokoro` | High | Yes | `pace` in morae a minute | `pip install 'scitex-audio[all]'` + model folder |
 
 ## ElevenLabsTTS
 
@@ -131,11 +131,11 @@ tts.speak("数は 6 件です。")
   [03_python-api](03_python-api.md). It speaks on this machine, not over the relay.
 - `speed` and `rate` have no effect, use `pace`.
 
-Install: `pip install 'scitex-audio[kokoro]'` (Python 3.12 and below, as `misaki`)
+Install: `pip install 'scitex-audio[all]'` (Python 3.12 and below, as `misaki`)
 
 ### Size and licences
 
-Installing the extra fetches about 600 MB of packages, so it is in neither `all` nor `dev`.
+The Japanese packages take about 600 MB. They come with `all`, not with `dev`.
 The two model files are never downloaded: you put them into the folder yourself.
 
 | Part | For | Size on disk | Licence |
@@ -145,8 +145,8 @@ The two model files are never downloaded: you put them into the folder yourself.
 | sudachipy 0.7.0 | its program | 5 MB | Apache-2.0 |
 | pyopenjtalk-plus 0.4.1.post11 | first dictionary of the check | 139 MB | MIT; Open JTalk, HTS Engine, MeCab and the dictionary: BSD terms; a voice inside, not used here: CC BY 3.0 |
 | misaki 0.9.4 | phonemes for the voice | 15 MB | Apache-2.0 |
-| kokoro-v1.0.onnx | the model, not in the extra | 311 MB | Apache-2.0, as its page says |
-| voices-v1.0.bin | the voices, not in the extra | 27 MB | Apache-2.0, as its page says |
+| kokoro-v1.0.onnx | the model, not installed with it | 311 MB | Apache-2.0, as its page says |
+| voices-v1.0.bin | the voices, not installed with it | 27 MB | Apache-2.0, as its page says |
 
 ### Credit to show
 
@@ -170,7 +170,7 @@ Links: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M),
 ## Installing all backends
 
 ```bash
-pip install scitex-audio[all]          # without kokoro (about 600 MB)
+pip install scitex-audio[all]          # about 8.2 GB on Linux
 # or selectively:
 pip install scitex-audio[gtts,pyttsx3]
 pip install scitex-audio[elevenlabs]

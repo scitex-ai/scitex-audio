@@ -5,6 +5,25 @@ SciTeX Audio supports four TTS backends with automatic fallback, and a Japanese 
 (Kokoro) that speaks only when it is asked for by name. When no backend
 is specified, the system tries each in order until one succeeds.
 
+Size of an Install
+------------------
+
+.. list-table:: On disk, with everything it needs (Linux, Python 3.12)
+   :header-rows: 1
+
+   * - Install
+     - Size
+     - Note
+   * - ``scitex-audio`` alone
+     - 1.4 GB
+     - the small install
+   * - ``scitex-audio[all]``
+     - 8.2 GB
+     - 4.5 GB of it are GPU libraries of PyTorch
+
+The sizes are sums over installed packages, measured in December 2026; other versions and
+systems differ. Models are not included.
+
 Fallback Order
 --------------
 
@@ -106,7 +125,7 @@ while the reading of a word is in doubt.
 
 .. code-block:: bash
 
-   pip install "scitex-audio[kokoro]"
+   pip install "scitex-audio[all]"
    # a folder with kokoro-v1.0.onnx and voices-v1.0.bin
    export SCITEX_AUDIO_KOKORO_MODEL_DIR=/path/to/kokoro
 
@@ -121,7 +140,7 @@ sound like another word.
 Size and licences
 ~~~~~~~~~~~~~~~~~
 
-Installing the extra fetches about 600 MB of packages, so it is in neither ``all`` nor ``dev``.
+The Japanese packages take about 600 MB. They come with ``all``, not with ``dev``.
 The two model files are never downloaded: you put them into the folder yourself.
 
 .. list-table:: On disk, as installed on Linux with Python 3.12
@@ -152,11 +171,11 @@ The two model files are never downloaded: you put them into the folder yourself.
      - 15 MB
      - Apache-2.0
    * - kokoro-v1.0.onnx
-     - the model, not in the extra
+     - the model, not installed with it
      - 311 MB
      - Apache-2.0, as its page says
    * - voices-v1.0.bin
-     - the voices, not in the extra
+     - the voices, not installed with it
      - 27 MB
      - Apache-2.0, as its page says
 

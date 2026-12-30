@@ -228,7 +228,7 @@ class JapaneseReader:
         except ImportError as e:
             raise ImportError(
                 f"Checking Japanese readings needs {e.name}. Install with: "
-                "pip install 'scitex-audio[kokoro]' (misaki supports Python 3.12 and below)"
+                "pip install 'scitex-audio[all]' (misaki supports Python 3.12 and below)"
             ) from e
         self._g2p = JAG2P()
         self._voice = self._g2p.cutlet
@@ -284,7 +284,7 @@ def check_japanese_readings(
 ) -> dict[str, Any]:
     """List the words of ``text`` whose reading by the ``kokoro`` voice is in doubt.
 
-    Speaks nothing and needs no voice model, only ``pip install 'scitex-audio[kokoro]'``.
+    Speaks nothing and needs no voice model, only ``pip install 'scitex-audio[all]'``.
     See :func:`normalize_japanese` for ``readings``.
 
     Returns

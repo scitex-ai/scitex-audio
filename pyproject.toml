@@ -83,22 +83,6 @@ round-trip = [
 diarize = [
     "sherpa-onnx>=1.12",
 ]
-# Japanese voice (offline) and the check of its readings. The model is no package:
-# see SCITEX_AUDIO_KOKORO_MODEL_DIR. Not in [all] or [dev]: about 600 MB on disk.
-kokoro = [
-    "onnxruntime",
-    # misaki has no release for Python 3.13: there kokoro says so and does not speak.
-    # Its [ja] extra is not used: it brings the plain pyopenjtalk and unidic, whose
-    # dictionaries have to be downloaded separately.
-    "misaki>=0.9.4; python_version < '3.13'",
-    "fugashi",
-    "jaconv",
-    "mojimoji; python_version < '3.13'",
-    "unidic-lite",
-    "pyopenjtalk-plus>=0.4.1",
-    "sudachipy",
-    "sudachidict-core",
-]
 # Word (.docx) meeting minutes.
 docx = [
     "python-docx>=1.1",
@@ -145,6 +129,21 @@ all = [
     "scitex-audio[diarize]",
     "scitex-audio[server]",
     "scitex-audio[docx]",
+    # Japanese voice (backend kokoro, offline) and the check of its readings, about 600 MB.
+    # Not in [dev]: tests that need them are skipped. The model is no package: see
+    # SCITEX_AUDIO_KOKORO_MODEL_DIR.
+    "onnxruntime",
+    # misaki has no release for Python 3.13: there kokoro says so and does not speak.
+    # Its [ja] extra is not used: it brings the plain pyopenjtalk and unidic, whose
+    # dictionaries have to be downloaded separately.
+    "misaki>=0.9.4; python_version < '3.13'",
+    "fugashi",
+    "jaconv",
+    "mojimoji; python_version < '3.13'",
+    "unidic-lite",
+    "pyopenjtalk-plus>=0.4.1",
+    "sudachipy",
+    "sudachidict-core",
 ]
 
 [project.scripts]

@@ -162,8 +162,8 @@ class TestReadingInDoubtError:
 
 @pytest.fixture
 def dictionaries():
-    """The real dictionaries of the extra ``kokoro``; no voice model is needed."""
-    needs = "needs scitex-audio[kokoro]"
+    """The real dictionaries of ``scitex-audio[all]``; no voice model is needed."""
+    needs = "needs scitex-audio[all]"
     pytest.importorskip("misaki", reason=needs)
     pytest.importorskip("fugashi", reason=needs)
     pytest.importorskip("jaconv", reason=needs)

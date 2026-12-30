@@ -2,8 +2,8 @@
 """Tests for scitex_audio._engines._kokoro_engine.
 
 No mocks. What needs no model runs everywhere. The rest speaks with the real model and is
-skipped, with the reason, where SCITEX_AUDIO_KOKORO_MODEL_DIR or the packages of the extra
-``kokoro`` are missing.
+skipped, with the reason, where SCITEX_AUDIO_KOKORO_MODEL_DIR or the packages of
+scitex-audio[all] are missing.
 """
 
 import contextlib
@@ -49,11 +49,11 @@ def no_folder(folder_variable):
 
 @pytest.fixture
 def ready():
-    pytest.importorskip("onnxruntime", reason="needs scitex-audio[kokoro]")
+    pytest.importorskip("onnxruntime", reason="needs scitex-audio[all]")
     if not KokoroTTS.is_ready():
         pytest.skip(
             f"needs {ENV_MODEL_DIR} (a folder with {MODEL} and {VOICES}) "
-            "and scitex-audio[kokoro]"
+            "and scitex-audio[all]"
         )
 
 

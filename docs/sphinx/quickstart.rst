@@ -18,8 +18,9 @@ Install with specific backends:
    pip install scitex-audio[pyttsx3]      # System TTS (+ apt install espeak-ng)
    pip install scitex-audio[elevenlabs]   # ElevenLabs (paid, high quality)
    pip install scitex-audio[luxtts]       # LuxTTS (offline, voice cloning)
-   pip install scitex-audio[kokoro]       # Kokoro (Japanese, offline; about 600 MB)
-   pip install scitex-audio[all]          # Everything except kokoro
+   pip install scitex-audio[all]          # Everything, with Kokoro (Japanese, offline); about 8.2 GB on Linux
+
+The small install is ``scitex-audio`` alone (about 1.4 GB), see :doc:`backends`.
 
 Python API
 ----------

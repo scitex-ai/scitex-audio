@@ -106,7 +106,7 @@ speak(text, backend="kokoro", output_path="speech.wav", play=False)
 check_speech("speech.wav", text)["differences"]      # needs scitex-audio[round-trip]
 ```
 
-The `kokoro` voice needs `pip install "scitex-audio[kokoro]"` (Python 3.12 and below) and a
+The `kokoro` voice needs `pip install "scitex-audio[all]"` (Python 3.12 and below) and a
 folder with `kokoro-v1.0.onnx` and `voices-v1.0.bin`
 ([release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)), named
 in `SCITEX_AUDIO_KOKORO_MODEL_DIR`. Nothing is downloaded. While a reading is in doubt it
@@ -124,6 +124,9 @@ Two checks are needed, because each misses what the other finds:
 ```bash
 uv pip install "scitex-audio[all]"
 ```
+
+`[all]` takes about 8.2 GB on Linux, 4.5 GB of it GPU libraries of PyTorch. The small install is
+`scitex-audio` alone (about 1.4 GB); add single extras as you need them.
 
 Requires Python >= 3.10. `ffmpeg` must be on PATH for transcription.
 
@@ -143,7 +146,6 @@ pip install "scitex-audio[gtts]"            # Google TTS
 pip install "scitex-audio[pyttsx3]"         # System TTS (+ apt install espeak-ng)
 pip install "scitex-audio[elevenlabs]"      # ElevenLabs
 pip install "scitex-audio[luxtts]"          # LuxTTS (voice cloning, offline)
-pip install "scitex-audio[kokoro]"          # Kokoro (Japanese, offline) + reading check; about 600 MB, not in [all]
 ```
 
 whisper.cpp (`-b whisper.cpp`, the default backend of `transcribe-audio`) is a

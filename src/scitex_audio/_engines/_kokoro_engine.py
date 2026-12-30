@@ -12,7 +12,7 @@ https://github.com/thewh1teagle/kokoro-onnx) in a folder and name it in
 Nothing is spoken while a reading is in doubt, see ``scitex_audio._japanese``.
 
 Install:
-    pip install 'scitex-audio[kokoro]'
+    pip install 'scitex-audio[all]'
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ def _load(folder: Path, threads: int):
     except ImportError as e:
         raise ImportError(
             f"The kokoro backend needs {e.name}. "
-            "Install with: pip install 'scitex-audio[kokoro]'"
+            "Install with: pip install 'scitex-audio[all]'"
         ) from e
     options = ort.SessionOptions()
     options.intra_op_num_threads = threads
