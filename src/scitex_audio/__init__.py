@@ -103,15 +103,17 @@ def check_wsl_audio() -> dict:
     return result
 
 
+from typing import TYPE_CHECKING as _TYPE_CHECKING
+
 from ._audio_check import check_local_audio_available
 from ._env_registry import generate_template as generate_env_template
 from ._japanese import (
     ReadingInDoubtError,
     check_japanese_readings,
+    kokoro_phonemes,
     normalize_japanese,
 )
 from ._stt import available_models, find_whisper_cli, find_whisper_model, transcribe
-from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 if _TYPE_CHECKING:
     from ._transcription import (
@@ -189,6 +191,7 @@ def __getattr__(name: str):
 def __dir__() -> list:
     return sorted({*globals(), *_FROM_TRANSCRIPTION})
 
+
 from ._tts import TTS
 
 __all__ = [
@@ -205,6 +208,7 @@ __all__ = [
     "compare_speech",
     # Japanese: readings settled before anything is spoken
     "check_japanese_readings",
+    "kokoro_phonemes",
     "normalize_japanese",
     "ReadingInDoubtError",
     # Engine classes

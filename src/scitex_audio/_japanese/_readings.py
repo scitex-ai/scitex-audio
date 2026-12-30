@@ -29,6 +29,7 @@ from ._numbers import FIXED, fixed, numbers, plain
 __all__ = [
     "ReadingInDoubtError",
     "check_japanese_readings",
+    "kokoro_phonemes",
     "normalize_japanese",
 ]
 
@@ -279,6 +280,20 @@ class JapaneseReader:
 def reader() -> JapaneseReader:
     """The dictionaries, loaded once."""
     return JapaneseReader()
+
+
+def kokoro_phonemes(text: str, readings: Optional[Mapping[str, str]] = None) -> str:
+    """Return the raw Kokoro phoneme string for one Japanese utterance.
+
+    Accepts original text and the same katakana overrides as
+    :func:`normalize_japanese`. Requires the Japanese dictionaries from
+    ``scitex-audio[all]``; no voice model is loaded and no audio is generated.
+
+    The result is before synthesis splits long text or checks the reading,
+    vocabulary, and model length limit. Use one utterance at a time when
+    inspecting symbols or measuring the input length.
+    """
+    return reader().phonemes(_marked(text, readings))
 
 
 def check_japanese_readings(

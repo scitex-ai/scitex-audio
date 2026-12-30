@@ -137,6 +137,12 @@ Two checks are needed. ``check_japanese_readings(text)`` finds a wrong reading t
 back into the same kanji (数 said as すう). ``check_speech(audio, text)`` finds words that
 sound like another word.
 
+Use ``scitex_audio.kokoro_phonemes(text, readings=...)`` to inspect the raw
+phoneme string for one utterance. It applies the same reading overrides as
+Kokoro synthesis and needs the Japanese dictionaries only. The string is
+returned before synthesis splits long text or validates the input against
+the model.
+
 Size and licences
 ~~~~~~~~~~~~~~~~~
 
