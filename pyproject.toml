@@ -8,6 +8,7 @@ version = "0.4.3"
 description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"
+license-files = ["LICENSE", "docs/licenses/Kokoro-Apache-2.0.txt"]
 requires-python = ">=3.10"
 authors = [
     { name = "Yusuke Watanabe", email = "ywatanabe@scitex.ai" },

@@ -38,7 +38,8 @@ PAUSE = 0.3  # seconds between two pieces of a long text
 SLOWEST, FASTEST = 0.9, 1.4  # speeds of the model that sound natural
 
 #: Adapted from the vocab in hexgrad/Kokoro-82M config.json (Apache-2.0).
-#: SciTeX Audio groups consecutive token IDs into ranges. See LICENSE-Kokoro.
+#: SciTeX Audio groups consecutive token IDs into ranges.
+#: See docs/licenses/Kokoro-Apache-2.0.txt in the source tree.
 VOCAB = {
     symbol: first + i
     for first, symbols in {
