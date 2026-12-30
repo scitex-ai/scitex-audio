@@ -412,6 +412,10 @@ def cut_recording(
         removed = [(a * size, min(b * size, total)) for a, b in _merge(frames)]
         kept = _complement(removed, total)
         if not kept:
+            if _complement(_merge(asked), length):
+                raise ValueError(
+                    "boundary movement would remove the entire recording; reduce --max-move"
+                )
             raise ValueError("nothing would be left of the recording")
         removed_s = [(a / rate, b / rate) for a, b in removed]
         new_total = sum(b - a for a, b in kept)
