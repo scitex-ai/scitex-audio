@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import os
 import re
 import subprocess
@@ -203,7 +202,7 @@ class _Timeline:
             raise ValueError(
                 "a transcript time lies past the end of the recording: is it this recording and start time?"
             )
-        if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+        if not 0 <= start < end:
             raise ValueError(
                 "a transcript interval must have a finite start before its end"
             )
@@ -215,16 +214,26 @@ class _Timeline:
 
 def _shift_json(text: str, timeline: _Timeline, new_length: float) -> tuple[str, int]:
     data = json.loads(text)
+    if not isinstance(data, dict) or not isinstance(data.get("segments"), list):
+        raise ValueError("a JSON transcript must contain a 'segments' list")
     segments = data["segments"]
-    kept = [
-        {
-            **s,
-            "start": round(timeline.new(s["start"]), 3),
-            "end": round(timeline.new(s["end"]), 3),
-        }
-        for s in segments
-        if not timeline.gone(s["start"], s["end"])
-    ]
+    kept = []
+    for index, segment in enumerate(segments, start=1):
+        if not isinstance(segment, dict) or any(
+            type(segment.get(key)) not in (int, float) for key in ("start", "end")
+        ):
+            raise ValueError(
+                f"JSON transcript segment {index} needs numeric 'start' and 'end' times"
+            )
+        start, end = segment["start"], segment["end"]
+        if not timeline.gone(start, end):
+            kept.append(
+                {
+                    **segment,
+                    "start": round(timeline.new(start), 3),
+                    "end": round(timeline.new(end), 3),
+                }
+            )
     # Nothing else is carried over: other fields may repeat what was said.
     out = {
         "language": data.get("language"),
