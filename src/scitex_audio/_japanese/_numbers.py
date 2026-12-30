@@ -38,9 +38,24 @@ SHORT = [
 ]
 #: Before s and t: 6 stays ろく.
 PLAIN = SHORT[1:3] + SHORT[4:]
+#: Only 10, 20 ... become short: ジュッコウモク, but イチコウモク.
+TENS = SHORT[1:2]
+#: The counter itself changes after a short number: 1 本 イッポン ...
+AFTER_SHORT = {"本": "ポン", "分": "プン", "拍": "パク"}
+#: ... and after these ends: 3 本 サンボン, 1,000 軒 センゲン, 3 階 サンガイ, 4 分 ヨンプン.
+_N = ("サン", "セン", "ゼン", "マン")
+AFTER_N = {
+    "本": ("ボン", _N),
+    "軒": ("ゲン", _N),
+    "拍": ("パク", _N),
+    "分": ("プン", (*_N, "ヨン")),
+    "階": ("ガイ", ("サン",)),
+}
 
 #: Counter: (its reading, which numbers become short before it).
 COUNTERS = {
+    "本": ("ホン", SHORT),
+    "分": ("フン", SHORT),
     "名": ("メイ", []),
     "台": ("ダイ", []),
     "段階": ("ダンカイ", []),
@@ -50,13 +65,13 @@ COUNTERS = {
     "番": ("バン", []),
     "枚": ("マイ", []),
     "問": ("モン", []),
-    "項目": ("コウモク", []),
+    "項目": ("コウモク", TENS),
     "記録": ("キロク", []),
     "画面": ("ガメン", []),
     "度": ("ド", []),
-    "週": ("シュウ", []),
+    "週": ("シュウ", PLAIN),
     "字": ("ジ", []),
-    "拍": ("ハク", []),
+    "拍": ("ハク", SHORT),
     "件": ("ケン", SHORT),
     "個": ("コ", SHORT),
     "回": ("カイ", SHORT),
@@ -66,6 +81,7 @@ COUNTERS = {
     "か国": ("カコク", SHORT),
     "階": ("カイ", SHORT),
     "軒": ("ケン", SHORT),
+    "組": ("クミ", TENS),
     "種類": ("シュルイ", PLAIN),
     "章": ("ショウ", PLAIN),
     "週間": ("シュウカン", PLAIN),
@@ -80,12 +96,23 @@ COUNTERS = {
 WHOLE = {
     "つ": "ゼロ ヒトツ フタツ ミッツ ヨッツ イツツ ムッツ ナナツ ヤッツ ココノツ".split(),
     "人": "ゼロニン ヒトリ フタリ".split(),
+    "通り": "ゼロトオリ ヒトトオリ フタトオリ".split(),
+    "時": ["レエジ"],
+    "度": ["レエド"],
     "組": "ゼロクミ ヒトクミ フタクミ".split(),
     "日": (
         "ゼロニチ イチニチ フツカ ミッカ ヨッカ イツカ ムイカ ナノカ ヨウカ ココノカ トオカ"
     ).split(),
 }
-DAYS = {14: "ジュウヨッカ", 20: "ハツカ", 24: "ニジュウヨッカ"}
+DAYS = {
+    14: "ジュウヨッカ",
+    17: "ジュウシチニチ",
+    19: "ジュウクニチ",
+    20: "ハツカ",
+    24: "ニジュウヨッカ",
+    27: "ニジュウシチニチ",
+    29: "ニジュウクニチ",
+}
 #: Only the last digit has its own word.
 LAST = {
     "月": {4: "シガツ", 7: "シチガツ", 9: "クガツ"},
@@ -102,10 +129,7 @@ AFTER = {
     "人": "ニン",
     "年": "ネン",
     "円": "エン",
-    "組": "クミ",
     "日": "ニチ",
-    "分": "フン",
-    "本": "ホン",
 }
 LARGE = {"万": "マン", "億": "オク", "兆": "チョウ"}
 PERCENT = ("%", "％", "パーセント")
@@ -149,6 +173,8 @@ def whole(n: int) -> str:
         th, h, te, o = (int(c) for c in f"{part:04d}")
         tens = (ONES[te] if te > 1 else "") + ("ジュウ" if te else "")
         small = THOUSANDS[th] + HUNDREDS[h] + tens + ONES[o]
+        if name == "チョウ":  # いっちょう
+            small = shortened(small, PLAIN)
         out += ("イッ" if name and th == 1 else "") + small + name  # いっせんまん
     return out
 
@@ -172,33 +198,39 @@ def _in_kana(digits: str) -> tuple[str, int | None]:
     return whole(int(digits)), int(digits)
 
 
+def _own_word(n: int, counter: str, before: str) -> str:
+    """The word of a small number that is not made of the number and its counter."""
+    if counter == "日" and n == 1:  # the first of a month
+        return "ツイタチ" if re.search(r"月\s*$|ガツ$", before) else "イチニチ"
+    if counter == "組" and n in (1, 2) and re.search(r"年\s*$|ネン$", before):
+        return ONES[n] + "クミ"  # a class: 1 年 2 組, not a pair
+    if counter in WHOLE and n < len(WHOLE[counter]):
+        return WHOLE[counter][n]
+    return DAYS.get(n, "") if counter == "日" else ""
+
+
 def counted(match: re.Match) -> str:
     """A number with its counter in kana."""
     counter = match[2] or ""
     kana, n = _in_kana(match[1].replace(",", ""))
     if counter in LARGE:
+        kana = shortened(kana, PLAIN) if counter == "兆" else kana
         return ("イッ" if n and 1_000 <= n < 2_000 else "") + kana + LARGE[counter]
     if counter in PERCENT:
-        return (kana if n is None else shortened(kana, SHORT[1:2])) + "パーセント"
+        return (kana if n is None else shortened(kana, TENS)) + "パーセント"
+    if n is not None:
+        word = _own_word(n, counter, match.string[: match.start()])
+        if word:
+            return word
+        last = n % 10
+        if last in LAST.get(counter, {}):
+            return kana[: -len(ONES[last])] + LAST[counter][last]
     said, short = COUNTERS.get(counter) or (AFTER.get(counter, counter), [])
-    if n is None:
-        return kana + said
-    if counter == "日" and n == 1:  # the first of a month is ついたち
-        before = match.string[: match.start()]
-        return "ツイタチ" if re.search(r"月\s*$|ガツ$", before) else "イチニチ"
-    if counter in WHOLE and n < len(WHOLE[counter]):
-        return WHOLE[counter][n]
-    if counter == "日" and n in DAYS:
-        return DAYS[n]
-    last = n % 10
-    if last in LAST.get(counter, {}):
-        return kana[: -len(ONES[last])] + LAST[counter][last]
-    if counter == "分":
-        said, short = ("プン" if last in (0, 1, 3, 4, 6, 8) else "フン"), SHORT
-    if counter == "本":
-        said = "ボン" if last == 3 else "ポン" if last in (0, 1, 6, 8) else "ホン"
-        short = SHORT
-    return shortened(kana, short) + said
+    brief = shortened(kana, short)
+    if brief != kana:
+        return brief + AFTER_SHORT.get(counter, said)
+    voiced, ends = AFTER_N.get(counter, ("", ()))
+    return kana + (voiced if kana.endswith(ends) else said)
 
 
 def _one(match: re.Match) -> str:
