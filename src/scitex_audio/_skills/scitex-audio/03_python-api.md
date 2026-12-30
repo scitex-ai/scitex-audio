@@ -54,8 +54,12 @@ speak("これは B 案です", backend="kokoro", readings={"B": "ビー"})
 
 `doubts` holds the words that OpenJTalk and Sudachi both read in another way than the voice:
 `{"word", "voice", "dictionaries"}`. `speak(..., backend="kokoro")` raises `ReadingInDoubtError`
-while there are any. Write readings in katakana and numbers in digits: 二日分 is left to the
-dictionaries. No doubt is no proof, all three can be wrong in the same way (辛い: ツライ, カライ).
+while there are any. Write readings in katakana. Numbers with a counter may be in digits or in
+kanji (二日分, 三件); where the kanji can be another word (一行, 一人前, 三人組, 二三日) they are left
+to the dictionaries.
+
+No doubt is no proof: all three can be wrong in the same way. Known misses, give a reading:
+辛い (カライ), 市場 (イチバ), 人気のない (ヒトケ), 生物 as food (ナマモノ), 表に出る (オモテ).
 
 Two checks are needed, because each misses what the other finds:
 

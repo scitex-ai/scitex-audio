@@ -23,6 +23,7 @@ from functools import lru_cache
 from types import SimpleNamespace
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
+from ._kanji_numbers import kanji_numbers, kanji_words
 from ._numbers import FIXED, fixed, numbers, plain
 
 __all__ = [
@@ -104,7 +105,8 @@ def _marked(text: str, readings: Optional[Mapping[str, str]] = None) -> str:
 
     longest_first = sorted(given, key=len, reverse=True)
     text = re.sub("|".join(map(pattern, longest_first)), spoken, text)
-    return numbers(_KAZU.sub(fixed("カズ"), text))
+    text = kanji_numbers(kanji_words(_KAZU.sub(fixed("カズ"), text)))
+    return numbers(text)
 
 
 def normalize_japanese(text: str, readings: Optional[Mapping[str, str]] = None) -> str:

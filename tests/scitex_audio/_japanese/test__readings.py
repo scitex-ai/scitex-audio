@@ -205,6 +205,53 @@ class TestCheckJapaneseReadings:
         assert result["ok"] is True
 
 
+#: Common doubtful words: sentence, right reading, and what the check makes of it. "right": the
+#: voice reads it so. "caught": it reads it wrong and the word is named. "missed": it reads it
+#: wrong and nobody notices, because the dictionaries make the same mistake. A "missed" that
+#: turns into something better is good news: change the word here.
+DOUBTFUL = [
+    ("数が多い。", "カズガオオイ", "right"),
+    ("数を数える。", "カズオカゾエル", "right"),
+    ("辛いカレーを食べた。", "カライカレエオタベタ", "missed"),
+    ("別れが辛い。", "ワカレガツライ", "right"),
+    ("この方が早い。", "コノホオガハヤイ", "right"),
+    ("あの方は先生です。", "アノカタワセンセエデス", "caught"),
+    ("作り方を読む。", "ツクリカタオヨム", "right"),
+    ("上手に話す。", "ジョオズニハナス", "right"),
+    ("舞台の上手から出る。", "ブタイノカミテカラデル", "right"),
+    ("一日に三回飲む。", "イチニチニサンカイノム", "right"),
+    ("四月一日に始まる。", "シガツツイタチニハジマル", "right"),
+    ("一日中、雨だった。", "イチニチジュウアメダッタ", "right"),
+    ("今日は晴れです。", "キョオワハレデス", "right"),
+    ("今日中に終える。", "キョオジュウニオエル", "right"),
+    ("図書館へ行った。", "トショカンエイッタ", "right"),
+    ("実験を行った。", "ジッケンオオコナッタ", "right"),
+    ("市場で魚を買う。", "イチバデサカナオカウ", "missed"),
+    ("市場の動きを調べる。", "シジョオノウゴキオシラベル", "right"),
+    ("人気の店です。", "ニンキノミセデス", "right"),
+    ("人気のない道を歩く。", "ヒトケノナイミチオアルク", "missed"),
+    ("大人気の本です。", "ダイニンキノホンデス", "right"),
+    ("大人気ない態度だった。", "オトナゲナイタイドダッタ", "right"),
+    ("生物の授業を受ける。", "セエブツノジュギョオオウケル", "right"),
+    ("生物はお早めに食べてください。", "ナマモノワオハヤメニタベテクダサイ", "missed"),
+    ("下の行を読む。", "シタノギョオオヨム", "right"),
+    ("表に出る。", "オモテニデル", "missed"),
+    ("三人組で動く。", "サンニングミデウゴク", "caught"),
+    ("何人いますか。", "ナンニンイマスカ", "caught"),
+]
+
+
+@pytest.mark.parametrize("text, right, outcome", DOUBTFUL)
+def test_common_doubtful_words(dictionaries, text, right, outcome):
+    # Arrange
+    # Act
+    found = check_japanese_readings(text)
+    # Assert
+    assert outcome == (
+        "right" if found["kana"] == right else "caught" if found["doubts"] else "missed"
+    )
+
+
 if __name__ == "__main__":
     import os
 

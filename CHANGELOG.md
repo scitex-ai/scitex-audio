@@ -16,7 +16,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   readings with `readings={"数": "カズ"}` or `--reading 数=カズ`. Needs `scitex-audio[all]`
   (Python 3.12 and below, as `misaki`).
 - `normalize_japanese(text, readings=None)` writes numbers with their counters as they are spoken
-  (6 件 as ロッケン, 2 日分 as フツカブン, 3 分の 1 as サンブンノイチ), and
+  (6 件 as ロッケン, 2 日分 as フツカブン, 3 分の 1 as サンブンノイチ), in digits or in kanji (三件, 十四人), and
   `check_japanese_readings(text, readings=None)` lists words whose reading is in doubt, by comparing
   the voice's reading with OpenJTalk and Sudachi.
 - `speak(..., round_trip=True)` and `scitex-audio speak-text --round-trip` transcribe the speech
