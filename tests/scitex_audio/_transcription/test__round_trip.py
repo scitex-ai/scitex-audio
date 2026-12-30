@@ -2,6 +2,9 @@
 """Tests for scitex_audio._transcription._round_trip (no mocks: a hand-written recognizer is passed in)."""
 
 import inspect
+import os
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -106,6 +109,39 @@ class TestCheckSpeech:
         check_speech(SILENCE, "はい", model=recognizer, reading=str)
         # Assert
         assert recognizer.languages == ["ja"]
+
+    def test_missing_speech_model_requires_local_assets(self, tmp_path):
+        # Arrange
+        pytest.importorskip("faster_whisper")
+        program = """
+import numpy as np
+from scitex_audio import check_speech
+
+try:
+    check_speech(np.zeros(16000, dtype=np.float32), "Example", model="tiny", device="cpu")
+except FileNotFoundError as error:
+    assert "Pre-place the model" in str(error), str(error)
+else:
+    raise AssertionError("an empty model cache was accepted")
+"""
+        # Act
+        result = subprocess.run(
+            [sys.executable, "-c", program],
+            env={
+                **os.environ,
+                "HF_HOME": str(tmp_path),
+                "HF_HUB_CACHE": str(tmp_path),
+                "HF_HUB_OFFLINE": "1",
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        # Assert
+        assert (result.returncode, "downloading" in result.stderr.lower()) == (
+            0,
+            False,
+        ), result.stderr
 
 
 class TestSpeakRoundTrip:
