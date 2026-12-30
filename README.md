@@ -84,6 +84,22 @@ scitex-audio transcription export JOB --format docx -o minutes.docx
 scitex-audio transcription show JOB --format txt         # [00:01:23] 渡辺(0.82): …
 ```
 
+### Remove a passage from a recording
+
+Preview a cut, then run the same command without `--dry-run` to create
+`short.wav`. The example removes the passage from 1.5 to 2.5 seconds.
+
+```bash
+scitex-audio cut-audio recording.wav --remove 0:01.5-0:02.5 -o short.wav --dry-run
+scitex-audio cut-audio recording.wav --remove 0:01.5-0:02.5 -o short.wav
+```
+
+The source stays intact. The command moves cut points to nearby silence when
+available and writes the actual times to `short.wav.cuts.json`. Listen to any
+cuts the report flags as having no silence. Use `--keep` to specify what to
+retain, or `--transcript recording.srt` to write an adjusted subtitle file
+alongside the new audio.
+
 ### Text-to-speech
 
 ```python
