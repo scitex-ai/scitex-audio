@@ -159,15 +159,21 @@ LARGE = {"万": "マン", "億": "オク", "兆": "チョウ"}
 PERCENT = ("%", "％", "パーセント")
 
 _DIGITS = r"\d+(?:,\d{3}(?!\d))*"
-_UNIT = "|".join(
-    sorted({*COUNTERS, *WHOLE, *AFTER, *LARGE, *PERCENT}, key=len, reverse=True)
-)
-#: 「2 日分」: a portion, ブン. Not the first letter of another word: 「3 日分科会を開く」.
+#: 「分」 can count minutes or portions, but leave words like 「分割」 intact.
 _PORTION = "分(?![担割解析科類布野配岐離断母子散業室館校署隊団会身裂別])"
+_UNIT = "|".join(
+    _PORTION if unit == "分" else unit
+    for unit in sorted(
+        {*COUNTERS, *WHOLE, *AFTER, *LARGE, *PERCENT}, key=len, reverse=True
+    )
+)
 #: 「3 日間」: カン. Not 「間際」 and the like.
 _DURING = "間(?![際近口違])"
+_SUFFIX = f"目|{_PORTION}"
+#: Consume whitespace only when it joins a number to its counter or suffix.
 NUMBER = re.compile(
-    rf"(?<![\d.])({_DIGITS}(?:\.\d+)?)\s*(?:({_UNIT})({_DURING})?)?(目|{_PORTION})?"
+    rf"(?<![\d.])({_DIGITS}(?:\.\d+)?)(?:\s*(?={_UNIT}|{_SUFFIX}))?"
+    rf"(?:({_UNIT})({_DURING})?)?({_SUFFIX})?"
 )
 #: 「3 分の 1」 is a fraction and no time. 「3 分の 1 回」 can be both and is left alone.
 FRACTION = re.compile(

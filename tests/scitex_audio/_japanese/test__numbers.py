@@ -83,6 +83,46 @@ def test_a_word_that_begins_with_the_same_letter_is_no_portion(text, kana):
 
 @pytest.mark.parametrize(
     "text, kana",
+    [
+        ("3 分割", "サン 分割"),
+        ("2 分野", "ニ 分野"),
+        ("4 分類", "ヨン 分類"),
+        ("3分科", "サン分科"),
+        ("3 分", "サンプン"),
+        ("3 分間", "サンプンカン"),
+        ("2 分後", "ニフン後"),
+    ],
+)
+def test_minute_counter_respects_word_boundaries(text, kana):
+    # Arrange: the parametrized phrase is already in its written form.
+    # Act
+    result = plain(numbers(text))
+    # Assert
+    assert result == kana
+
+
+@pytest.mark.parametrize(
+    "text, kana",
+    [
+        ("30 10 件", "サンジュウ ジュッケン"),
+        ("1 2 3", "イチ ニ サン"),
+        (
+            "2026-12-30 10:30",
+            "ニセンニジュウロク-ジュウニ-サンジュウ ジュウ:サンジュウ",
+        ),
+        ("1\t2\n3 件", "イチ\tニ\nサンケン"),
+    ],
+)
+def test_whitespace_between_numbers_stays(text, kana):
+    # Arrange: the parametrized phrase includes the original separator.
+    # Act
+    result = plain(numbers(text))
+    # Assert
+    assert result == kana
+
+
+@pytest.mark.parametrize(
+    "text, kana",
     [("3 日間", "ミッカカン"), ("5 分間", "ゴフンカン"), ("10 年間", "ジュウネンカン")],
 )
 def test_a_duration_is_kan(text, kana):
@@ -96,8 +136,8 @@ def test_a_duration_is_kan(text, kana):
 @pytest.mark.parametrize(
     "text, kana",
     [
-        ("3 分の 1 が", "サンブンノイチが"),
-        ("1 万分の 1 です", "イチマンブンノイチです"),
+        ("3 分の 1 が", "サンブンノイチ が"),
+        ("1 万分の 1 です", "イチマンブンノイチ です"),
         ("10 分の 1 回", "ジュップンの イッカイ"),
     ],
 )
