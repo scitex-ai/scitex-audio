@@ -35,6 +35,39 @@ def middle_removed(recording, tmp_path):
     return out, report
 
 
+@pytest.mark.parametrize("bad_transcript", [[], {}, {"segments": None}])
+def test_json_transcript_requires_a_segments_list(recording, tmp_path, bad_transcript):
+    # Arrange
+    transcript = tmp_path / "bad.json"
+    transcript.write_text(json.dumps(bad_transcript), encoding="utf-8")
+    output = tmp_path / "short.wav"
+
+    # Act
+    # Assert
+    with pytest.raises(
+        ValueError, match="JSON transcript must contain a 'segments' list"
+    ):
+        cut_recording(recording, output, keep=[(0, 3.5)], transcripts=[transcript])
+
+
+@pytest.mark.parametrize(
+    "invalid_segment",
+    [None, {"start": 1}, {"start": "1", "end": 2}, {"start": True, "end": 2}],
+)
+def test_json_transcript_segment_requires_numeric_times(
+    recording, tmp_path, invalid_segment
+):
+    # Arrange
+    transcript = tmp_path / "bad.json"
+    transcript.write_text(json.dumps({"segments": [invalid_segment]}), encoding="utf-8")
+    output = tmp_path / "short.wav"
+
+    # Act
+    # Assert
+    with pytest.raises(ValueError, match="JSON transcript segment 1 needs numeric"):
+        cut_recording(recording, output, keep=[(0, 3.5)], transcripts=[transcript])
+
+
 def test_a_boundary_inside_a_sound_moves_outward_into_silence(middle_removed):
     # Arrange
     _, report = middle_removed
