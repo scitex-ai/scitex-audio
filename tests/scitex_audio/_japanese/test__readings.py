@@ -12,8 +12,10 @@ import pytest
 from scitex_audio import (
     ReadingInDoubtError,
     check_japanese_readings,
+    kokoro_phonemes,
     normalize_japanese,
 )
+from scitex_audio._engines._kokoro_engine import VOCAB, KokoroTTS
 from scitex_audio._japanese._readings import _doubts, _FixedSounds, _marked, _sound
 
 VOICE = [("数", "スウ"), ("は", "ワ"), ("多い", "オオイ")]
@@ -203,6 +205,27 @@ class TestCheckJapaneseReadings:
         result = check_japanese_readings("これは B 案です", readings)
         # Assert
         assert result["ok"] is True
+
+
+def test_kokoro_phonemes_match_synthesis_tokens(dictionaries):
+    # Arrange
+    text = "これは B 案です。"
+    readings = {"B": "ビー"}
+    [(tokens, _)] = KokoroTTS(readings=readings)._checked(text)
+    # Act
+    phonemes = kokoro_phonemes(text, readings=readings)
+    # Assert
+    assert [VOCAB[symbol] for symbol in phonemes] == tokens
+
+
+def test_kokoro_phonemes_apply_reading_overrides(dictionaries):
+    # Arrange
+    text = "これは B 案です。"
+    without_override = kokoro_phonemes(text)
+    # Act
+    with_override = kokoro_phonemes(text, readings={"B": "ビー"})
+    # Assert
+    assert with_override != without_override
 
 
 #: Common doubtful words: sentence, right reading, and what the check makes of it. "right": the
