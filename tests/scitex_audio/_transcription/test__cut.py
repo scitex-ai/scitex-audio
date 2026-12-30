@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Passages leave a recording; the rest joins into one file and nothing else changes."""
 
 import hashlib
@@ -8,6 +9,7 @@ import pytest
 import soundfile as sf
 
 from scitex_audio import cut_recording
+from scitex_audio._transcription._cut_output import _publish_outputs
 
 RATE = 16000
 #: (start, end) of the sounds; between them silence.
@@ -203,3 +205,52 @@ def test_subtitles_and_json_lose_the_removed_words_too(
     )
     # Assert
     assert "bravo" not in (tmp_path / f"short.wav{suffix}").read_text()
+
+
+def test_subtitle_inside_first_five_milliseconds_of_cut_is_dropped(recording, tmp_path):
+    # Arrange
+    output = tmp_path / "short.wav"
+    dry = cut_recording(recording, output, remove=[(4.5, 5.5)], dry_run=True)
+    cut_start = dry["removed"][0][0]
+    text = tmp_path / "talk.srt"
+    times = f"00:00:{cut_start:06.3f} --> 00:00:{cut_start + 0.005:06.3f}"
+    text.write_text(f"1\n{times.replace('.', ',')}\ndrop this cue\n")
+    # Act
+    cut_recording(recording, output, remove=[(4.5, 5.5)], transcripts=[text])
+    # Assert
+    assert not output.with_name("short.wav.srt").read_text()
+
+
+def test_reversed_transcript_interval_is_rejected(recording, tmp_path):
+    # Arrange
+    text = tmp_path / "talk.json"
+    text.write_text('{"segments":[{"start":6,"end":4,"text":"drop this cue"}]}')
+    # Act
+    # Assert
+    with pytest.raises(ValueError, match="transcript"):
+        cut_recording(
+            recording, tmp_path / "short.wav", remove=[(4.5, 5.5)], transcripts=[text]
+        )
+
+
+def test_publish_collision_rolls_back_only_the_current_cuts_files(tmp_path):
+    # Arrange
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    output = tmp_path / "short.wav"
+    report = tmp_path / "short.wav.cuts.json"
+    output.write_bytes(b"another cut")
+    for path in (output, report):
+        (stage / path.name).write_bytes(b"this cut")
+    # Act
+    collided = False
+    try:
+        _publish_outputs(stage, [report, output])
+    except FileExistsError:
+        collided = True
+    # Assert
+    assert (collided, report.exists(), output.read_bytes()) == (
+        True,
+        False,
+        b"another cut",
+    )

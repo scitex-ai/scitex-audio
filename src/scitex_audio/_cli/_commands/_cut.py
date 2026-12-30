@@ -77,9 +77,9 @@ def register(group):
         """
         Remove passages from a recording and join the rest into a new file.
 
-        A cut only moves outward, into the nearest silence, so no word is halved
-        and nothing asked to be removed stays. The original is only read, and no
-        file is overwritten.
+        A cut moves outward to nearby silence when available. The report flags
+        cuts without silence for listening. The command reads the original and
+        refuses to overwrite existing files.
 
         \b
         Examples:

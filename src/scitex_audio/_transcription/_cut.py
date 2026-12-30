@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Remove passages from a recording and join what is left into one file.
 
-A cut only ever moves outward, into the nearest silence: the removed passage
-can grow but never shrinks, and no word is halved. The original is only read.
+A cut moves outward, using nearby silence when available. The original is only read.
 Transcripts are shifted by their time stamps alone.
 """
 
@@ -10,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -22,6 +22,7 @@ import numpy as np
 import soundfile as sf
 
 from ._audio import FFMPEG_INPUT
+from ._cut_output import _join, _publish_outputs, _write_private
 
 __all__ = ["cut_recording"]
 
@@ -29,7 +30,6 @@ Range = tuple[float, float]
 TimeLike = Union[str, float, int]
 
 FRAME_S = 0.01
-FADE_S = 0.005
 _STAMP = r"(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)"
 _LINE = re.compile(rf"^\[{_STAMP}(?:-{_STAMP})?\](.*)$")
 _SRT_TIMES = re.compile(r"^(\d+:\d\d:\d\d,\d+) --> (\d+:\d\d:\d\d,\d+)$")
@@ -187,60 +187,6 @@ def _asked(remove, keep, length: float) -> list[Range]:
     return _complement(_merge(ranges), length)
 
 
-def _write_private(path: Path, text: str) -> None:
-    with open(
-        os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
-        "w",
-        encoding="utf-8",
-    ) as handle:
-        handle.write(text)
-
-
-def _join(source: Path, out: Path, kept: Sequence[tuple[int, int]]) -> int:
-    """Write the kept sample ranges one after the other; short fades only where two meet."""
-    fd, name = tempfile.mkstemp(
-        prefix=f".{out.stem}.", suffix=out.suffix, dir=out.parent
-    )
-    os.close(fd)
-    part = Path(name)
-    written = 0
-    try:
-        with sf.SoundFile(str(source)) as sound:
-            kind = out.suffix.lstrip(".").upper()
-            subtype = sound.subtype if sf.check_format(kind, sound.subtype) else None
-            fade = int(sound.samplerate * FADE_S)
-            with sf.SoundFile(
-                str(part), "w", sound.samplerate, sound.channels, subtype, format=kind
-            ) as new:
-                for index, (first, after) in enumerate(kept):
-                    sound.seek(first)
-                    done, length = 0, after - first
-                    ramp = min(fade, length // 2)
-                    while done < length:
-                        block = sound.read(
-                            min(1 << 18, length - done), dtype="float64", always_2d=True
-                        )
-                        if not len(block):
-                            raise OSError(
-                                "the recording ended before its stated length"
-                            )
-                        place = np.arange(done, done + len(block))
-                        gain = np.ones(len(block))
-                        if index and ramp:
-                            gain = np.minimum(gain, place / ramp)
-                        if index < len(kept) - 1 and ramp:
-                            gain = np.minimum(gain, (length - 1 - place) / ramp)
-                        new.write(block * gain[:, None])
-                        done += len(block)
-                    written += done
-        os.link(
-            part, out
-        )  # fails, and overwrites nothing, if the name was taken meanwhile
-    finally:
-        part.unlink(missing_ok=True)
-    return written
-
-
 def _clock(t: float) -> str:
     whole = int(t)
     return f"{whole // 3600:02d}:{whole // 60 % 60:02d}:{whole % 60:02d}"
@@ -253,11 +199,15 @@ class _Timeline:
 
     def gone(self, start: float, end: float) -> bool:
         # A time past the end means another recording or a wrong start: a line of a removed passage could stay.
-        if start > self.length + 1:
+        if max(start, end) > self.length + 1:
             raise ValueError(
                 "a transcript time lies past the end of the recording: is it this recording and start time?"
             )
-        return any(start < b - 0.01 and end > a + 0.01 for a, b in self.removed)
+        if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+            raise ValueError(
+                "a transcript interval must have a finite start before its end"
+            )
+        return any(start < b and end > a for a, b in self.removed)
 
     def new(self, t: float) -> float:
         return max(0.0, t - sum(max(0.0, min(t, b) - a) for a, b in self.removed))
@@ -355,7 +305,9 @@ def _shift_lines(
             b = (
                 (end - offset) % 86400 if local else end
             ) + 1  # stamps are whole seconds
-        if timeline.gone(a, max(b, a + 1)):
+        if b <= a or (end is not None and b - 1 < a):
+            raise ValueError("a transcript interval ends before its start")
+        if timeline.gone(a, b):
             dropped += 1
             continue
         times = _clock(timeline.new(a))
@@ -482,24 +434,29 @@ def cut_recording(
         ]
         if dry_run:
             return report
-        written = _join(source, out, kept)
-    read_back = sf.info(str(out)).frames
-    exact = out.suffix.lower() in (".wav", ".flac", ".w64", ".aiff")
-    if written != new_total or abs(read_back - new_total) > (
-        0 if exact else rate // 10
-    ):
-        raise RuntimeError(
-            f"the new file has {read_back} samples, the kept passages have {new_total}: do not use it"
-        )
-    if _sha256(audio) != before:
-        raise RuntimeError(
-            "the original changed while it was read: do not use the new file"
-        )
-    report["length_checked"] = True
-    report["output_sha256"] = _sha256(out)
-    for target, new_text, _ in shifted:
-        _write_private(target, new_text)
-    _write_private(report_path, json.dumps(report, ensure_ascii=False, indent=1) + "\n")
+        with tempfile.TemporaryDirectory(prefix=".cut-", dir=out.parent) as folder:
+            stage = Path(folder)
+            staged_audio = stage / out.name
+            written = _join(source, staged_audio, kept)
+            read_back = sf.info(str(staged_audio)).frames
+            exact = out.suffix.lower() in (".wav", ".flac", ".w64", ".aiff")
+            if written != new_total or abs(read_back - new_total) > (
+                0 if exact else rate // 10
+            ):
+                raise RuntimeError(
+                    f"the new file has {read_back} samples, the kept passages have {new_total}"
+                )
+            if _sha256(audio) != before:
+                raise RuntimeError("the original changed while it was read")
+            report["length_checked"] = True
+            report["output_sha256"] = _sha256(staged_audio)
+            for target, new_text, _ in shifted:
+                _write_private(stage / target.name, new_text)
+            _write_private(
+                stage / report_path.name,
+                json.dumps(report, ensure_ascii=False, indent=1) + "\n",
+            )
+            _publish_outputs(stage, [*targets, report_path, out])
     return report
 
 
