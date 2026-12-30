@@ -2,6 +2,7 @@
 """``cut-audio`` command for the scitex-audio CLI."""
 
 import json
+import math
 import subprocess
 import sys
 
@@ -18,6 +19,12 @@ def _ranges(values):
             )
         pairs.append((start, end))
     return pairs
+
+
+def _require_finite(_context, _parameter, value):
+    if not math.isfinite(value):
+        raise click.BadParameter("must be a finite number.")
+    return value
 
 
 def register(group):
@@ -52,6 +59,7 @@ def register(group):
     @click.option(
         "--silence-db",
         type=float,
+        callback=_require_finite,
         default=-38.0,
         show_default=True,
         help="Silence is below this.",
@@ -59,6 +67,7 @@ def register(group):
     @click.option(
         "--min-silence",
         type=click.FloatRange(min=0.01),
+        callback=_require_finite,
         default=0.15,
         show_default=True,
         help="Seconds.",
@@ -66,6 +75,7 @@ def register(group):
     @click.option(
         "--max-move",
         type=click.FloatRange(min=0.1),
+        callback=_require_finite,
         default=10.0,
         show_default=True,
         help="How far outward a cut looks for silence, in seconds.",
