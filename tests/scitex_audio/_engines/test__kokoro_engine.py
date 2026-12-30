@@ -49,6 +49,7 @@ def no_folder(folder_variable):
 
 @pytest.fixture
 def ready():
+    pytest.importorskip("onnxruntime", reason="needs scitex-audio[kokoro]")
     if not KokoroTTS.is_ready():
         pytest.skip(
             f"needs {ENV_MODEL_DIR} (a folder with {MODEL} and {VOICES}) "

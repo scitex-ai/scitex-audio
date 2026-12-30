@@ -163,8 +163,12 @@ class TestReadingInDoubtError:
 @pytest.fixture
 def dictionaries():
     """The real dictionaries of the extra ``kokoro``; no voice model is needed."""
-    for package in ("misaki", "fugashi", "jaconv", "pyopenjtalk", "sudachipy"):
-        pytest.importorskip(package, reason=f"{package}: scitex-audio[kokoro]")
+    needs = "needs scitex-audio[kokoro]"
+    pytest.importorskip("misaki", reason=needs)
+    pytest.importorskip("fugashi", reason=needs)
+    pytest.importorskip("jaconv", reason=needs)
+    pytest.importorskip("pyopenjtalk", reason=needs)
+    pytest.importorskip("sudachipy", reason=needs)
 
 
 class TestCheckJapaneseReadings:
