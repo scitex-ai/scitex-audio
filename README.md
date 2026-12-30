@@ -143,7 +143,7 @@ pip install "scitex-audio[gtts]"            # Google TTS
 pip install "scitex-audio[pyttsx3]"         # System TTS (+ apt install espeak-ng)
 pip install "scitex-audio[elevenlabs]"      # ElevenLabs
 pip install "scitex-audio[luxtts]"          # LuxTTS (voice cloning, offline)
-pip install "scitex-audio[kokoro]"          # Kokoro (Japanese, offline) + reading check
+pip install "scitex-audio[kokoro]"          # Kokoro (Japanese, offline) + reading check; about 600 MB, not in [all]
 ```
 
 whisper.cpp (`-b whisper.cpp`, the default backend of `transcribe-audio`) is a
@@ -463,7 +463,7 @@ The SciTeX system follows the Four Freedoms for Research below, inspired by [the
 ## Acknowledgements
 
 - [LuxTTS](https://github.com/ysharma3501/LuxTTS) — open-source, offline TTS engine with voice cloning support
-- [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [misaki](https://github.com/hexgrad/misaki) — Japanese voice and its phonemes (Apache-2.0); training data credits are on the model page
+- [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [misaki](https://github.com/hexgrad/misaki) — Japanese voice and its phonemes (Apache-2.0); [credit to show](https://scitex-audio.readthedocs.io/en/latest/backends.html#credit-to-show) when you publish its speech
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — local speech recognition and speaker diarization
 
 ---

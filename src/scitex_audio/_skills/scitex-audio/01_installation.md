@@ -23,7 +23,7 @@ Speech-to-text also needs the external binary and model described below.
 |---------------|--------------------------------------------------|-----------------------------|
 | ElevenLabs    | `pip install scitex-audio[elevenlabs]` + `ELEVENLABS_API_KEY` | Premium cloud TTS |
 | LuxTTS        | `pip install scitex-audio[luxtts]`               | Local high-quality TTS      |
-| Kokoro        | `pip install 'scitex-audio[kokoro]'` + `SCITEX_AUDIO_KOKORO_MODEL_DIR` | Japanese, offline, checked readings (Python 3.12 and below) |
+| Kokoro        | `pip install 'scitex-audio[kokoro]'` + `SCITEX_AUDIO_KOKORO_MODEL_DIR` | Japanese, offline, checked readings (Python 3.12 and below); about 600 MB, not in `[all]` |
 | whisper.cpp   | install `whisper-cli` binary + a model           | Local STT (auto-detected)   |
 
 ## Local speech-to-text setup (whisper.cpp)

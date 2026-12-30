@@ -14,7 +14,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   falls back to another voice, and refuses to speak while a reading is in doubt, naming the word.
   The model folder comes from `SCITEX_AUDIO_KOKORO_MODEL_DIR` and is never downloaded. Give
   readings with `readings={"数": "カズ"}` or `--reading 数=カズ`. New extra: `scitex-audio[kokoro]`
-  (Python 3.12 and below, as `misaki`).
+  (Python 3.12 and below, as `misaki`; about 600 MB, so not part of `[all]`).
 - `normalize_japanese(text, readings=None)` writes numbers with their counters as they are spoken
   (6 件 as ロッケン, 2 日分 as フツカブン, 3 分の 1 as サンブンノイチ), and
   `check_japanese_readings(text, readings=None)` lists words whose reading is in doubt, by comparing

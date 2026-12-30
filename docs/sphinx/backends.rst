@@ -118,6 +118,68 @@ Two checks are needed. ``check_japanese_readings(text)`` finds a wrong reading t
 back into the same kanji (数 said as すう). ``check_speech(audio, text)`` finds words that
 sound like another word.
 
+Size and licences
+~~~~~~~~~~~~~~~~~
+
+Installing the extra fetches about 600 MB of packages, so it is in neither ``all`` nor ``dev``.
+The two model files are never downloaded: you put them into the folder yourself.
+
+.. list-table:: On disk, as installed on Linux with Python 3.12
+   :header-rows: 1
+
+   * - Part
+     - For
+     - Size
+     - Licence
+   * - unidic-lite 1.0.8
+     - reading of the voice
+     - 249 MB
+     - MIT; its dictionary UniDic: GPL, LGPL or BSD, as you choose
+   * - sudachidict-core 20261015
+     - second dictionary of the check
+     - 193 MB
+     - Apache-2.0
+   * - sudachipy 0.7.0
+     - its program
+     - 5 MB
+     - Apache-2.0
+   * - pyopenjtalk-plus 0.4.1.post11
+     - first dictionary of the check
+     - 139 MB
+     - MIT; Open JTalk, HTS Engine, MeCab and the dictionary: BSD terms; a voice inside, not used here: CC BY 3.0
+   * - misaki 0.9.4
+     - phonemes for the voice
+     - 15 MB
+     - Apache-2.0
+   * - kokoro-v1.0.onnx
+     - the model, not in the extra
+     - 311 MB
+     - Apache-2.0, as its page says
+   * - voices-v1.0.bin
+     - the voices, not in the extra
+     - 27 MB
+     - Apache-2.0, as its page says
+
+Credit to show
+~~~~~~~~~~~~~~
+
+The maker of the voice names two recordings under CC BY among its training audio, and CC BY
+asks for a credit. When you publish speech of this voice, show these lines with it, for
+example at the end of a video or on its page. The program does not add them for you:
+
+.. code-block:: text
+
+   Voice: synthesized with Kokoro-82M (Apache License 2.0).
+   Part of its training audio:
+   Koniwa "tnc" (Television Nishinippon Corporation, CC BY 3.0),
+   The SIWIS French Speech Synthesis Database (CC BY 4.0).
+
+Links: `Kokoro-82M <https://huggingface.co/hexgrad/Kokoro-82M>`__,
+`Koniwa <https://github.com/koniwa/koniwa>`__,
+`CC BY 3.0 <https://creativecommons.org/licenses/by/3.0/>`__,
+`SIWIS <https://hdl.handle.net/10283/2353>`__,
+`CC BY 4.0 <https://creativecommons.org/licenses/by/4.0/>`__.
+
 Checking Available Backends
 ---------------------------
 
