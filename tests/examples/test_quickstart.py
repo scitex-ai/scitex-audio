@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: /home/ywatanabe/proj/scitex-audio/tests/examples/test_quickstart.py
+# File: tests/examples/test_quickstart.py
 
 """Smoke test for examples/quickstart.py.
 

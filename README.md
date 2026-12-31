@@ -1,7 +1,7 @@
 <!-- ---
 !-- Timestamp: 2026-12-17
 !-- Author: ywatanabe
-!-- File: /home/ywatanabe/proj/scitex-audio/README.md
+!-- File: README.md
 !-- --- -->
 
 # SciTeX Audio (<code>scitex-audio</code>)
