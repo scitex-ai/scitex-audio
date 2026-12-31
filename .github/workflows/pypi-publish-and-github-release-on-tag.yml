@@ -1,192 +1,137 @@
 name: release
 
-# Tag-driven release pipeline — SELF-HOSTED (Spartan CPU) via the scitex-ci SIF.
-#
-# The intended operator flow is:
-#
-#     git tag vX.Y.Z && git push origin vX.Y.Z
-#
-# Everything else fires automatically:
-#
-#   1. test          — matrix pytest INSIDE the SIF. Must pass or the pipeline
-#                      halts; nothing is published until tests are green on the
-#                      tagged commit.
-#   2. build         — wheel + sdist built INSIDE the SIF, uploaded as artifact.
-#   3. publish       — PyPI via MANUAL OIDC trusted publishing INSIDE the SIF.
-#   4. release       — GitHub Release with CHANGELOG notes + artifacts.
-#
-# develop→main promotion is a DELIBERATE, separate PR (operator policy);
-# this pipeline never auto-syncs main.
-#
-# WHY the SIF (operator standardization 2026-06-18, fleet canary 2026-06-21):
-# the Spartan compute runners have NO Python on the bare node, so the old
-# `actions/setup-python@v5` step failed at init ("version 3.x not found for
-# this OS"). The working pytest-matrix CI runs INSIDE the pre-built, reused
-# scitex-ci SIF (`apptainer exec ci-cpu.sif`), which bakes python 3.11/3.12/
-# 3.13 + pip + uv + fd at /opt/venv-<ver>. This release pipeline mirrors that:
-#   - test/build/publish run `.github/ci/<inner>.sh <pyver>` through the shared
-#     scitex-ai/.github sif-exec action (job scratch under RUNNER_TEMP, GPFS
-#     bind only where it exists, SIF digest verified). The old vendored
-#     exec-in-sif.sh hard-coded a /data/gpfs scratch and failed on compute nodes.
-#   - publish CANNOT use pypa/gh-action-pypi-publish (a Docker action; the
-#     compute nodes have no Docker), so it does MANUAL OIDC trusted publishing
-#     inside the SIF (.github/ci/publish-in-sif.sh): GitHub OIDC JWT →
-#     PyPI mint-token → twine upload. Trust config on PyPI is unchanged.
-#   - actions/checkout, upload/download-artifact, codecov are JS actions and
-#     run fine on the self-hosted runner.
-# fail-loud: a missing SIF/shim/interpreter is a HARD error, never a
-# bare-runner fallback.
-#
-# Release routing uses CI_RUNS_ON when set and SCITEX_CI_RUNS_ON otherwise.
-# The release image path and digest are pinned separately below.
-#
-# Manual re-run: the workflow also accepts a `version` input via
-# workflow_dispatch so you can re-publish without re-tagging.
-
+# The one release program of all SciTeX packages, on GitHub's own machines.
+# A tag vX.Y.Z goes to PyPI only when
+#   1. it lies on main and names the version in pyproject.toml,
+#   2. exactly these files passed every check of their pull request,
+#   3. the finished archives hold no secret and no path of our machines.
+# PyPI trusts this file name and the environment "pypi": rename neither.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Tag to publish (e.g. v0.10.19) — must already exist on the repo'
+      tag:
+        description: An existing tag vX.Y.Z that is not on PyPI yet
         required: true
         type: string
 
-# The SIF is pinned by path AND digest here, not read from the repo variable:
-# the repo-level SCITEX_CI_SIF still names the unpinned
-# ~/.scitex/dev/containers/ci-cpu.sif, which shadows the org value. The shared
-# sif-exec driver refuses to run without SCITEX_CI_SIF_SHA256 and verifies it.
-env:
-  SCITEX_CI_APPTAINER: ${{ vars.SCITEX_CI_APPTAINER }}
-  SCITEX_CI_SIF: /home/ywatanabe/.scitex/dev/runtime/containers/ci-cpu-sha256-aa5836a6c317640d7e20f01eb79aa7385b3dca2f369b595065c50ba3dd34a7d5.sif
-  SCITEX_CI_SIF_SHA256: aa5836a6c317640d7e20f01eb79aa7385b3dca2f369b595065c50ba3dd34a7d5
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  # The same tests, in the same environment, as on every pull request (ci.yml).
-  # The release had its own run in a pinned container that lacks ffmpeg: 0.4.0
-  # was green everywhere else and could not be published.
-  test:
-    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@cd4e545a20a1e35385ffe88f4a963ae3c500819b
-    with:
-      runs_on: ${{ vars.CI_RUNS_ON || vars.SCITEX_CI_RUNS_ON || '["ubuntu-latest"]' }}
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
   build:
-    needs: test
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || vars.SCITEX_CI_RUNS_ON || '["self-hosted","Linux","X64","scitex-ci"]') }}
-    outputs:
-      version: ${{ steps.ver.outputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Resolve version
-        id: ver
-        run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            v="${GITHUB_REF#refs/tags/}"
-          else
-            v="${{ inputs.version }}"
-          fi
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
-          ref: ${{ steps.ver.outputs.version }}
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
-      # The tests above ran on the commit that started this run. A release by
-      # hand has to be started on the tag itself, else something untested is built.
-      - name: Build only what was tested
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      # Build INSIDE the SIF (no setup-python on the bare Spartan node).
-      # build-in-sif.sh installs the `build` frontend into a writable --target
-      # inside the SIF, then `python -m build` → dist/. fail-loud on empty dist.
-      - name: Build wheel + sdist in the CI SIF (apptainer exec)
-        uses: scitex-ai/.github/.github/actions/sif-exec@ea6d46fd48d2c621a9dc56dd67c9e79139d2e4e2 # main 2026-11-29
-        with:
-          inner: build-in-sif.sh
-          args: "3.12"
-      - name: Scan the exact distributions before upload
+          persist-credentials: false
+      - name: The tag lies on main and names the version
         run: |
           set -euo pipefail
-          scan="$(mktemp -d)"
-          trap 'rm -rf -- "$scan"' EXIT
-          mkdir "$scan/contents" "$scan/contents/sdist" "$scan/contents/wheel"
-          curl --fail --silent --show-error --location --retry 2 \
-            https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz \
-            --output "$scan/gitleaks.tar.gz"
-          (cd "$scan" && echo '79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  gitleaks.tar.gz' | sha256sum --check)
-          tar -xzf "$scan/gitleaks.tar.gz" -C "$scan" gitleaks
-          tar -xzf dist/*.tar.gz -C "$scan/contents/sdist"
-          python3 -m zipfile -e dist/*.whl "$scan/contents/wheel"
-          "$scan/gitleaks" dir --redact --no-banner "$scan/contents"
-          if grep -RIlE '/home/[[:alnum:]_-]+/proj/' "$scan/contents" >/dev/null; then
-            echo "::error::A distribution contains an absolute local project path"
-            exit 1
-          fi
-      # upload-artifact is a JS action — runs fine on the self-hosted runner.
-      - uses: actions/upload-artifact@v4
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([a-z0-9.]*)$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+          python3 -I -c 'import sys, tomllib; v = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]; sys.exit(f"pyproject says {v}" if "v" + v != sys.argv[1] else 0)' "$TAG"
+      - name: Exactly these files passed every check
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse 'HEAD^{tree}')
+          for commit in $(git rev-parse HEAD 'HEAD^@' 'HEAD^2^@' 2>/dev/null | grep -E '^[0-9a-f]{40}$' | awk '!s[$0]++'); do
+            [ "$(git rev-parse "$commit^{tree}")" = "$tree" ] || continue
+            gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?per_page=100" \
+              --jq '.check_runs[] | select(.app.slug == "github-actions") | [.name, .conclusion // .status, (.details_url | capture("runs/(?<r>[0-9]+)").r)] | @tsv' |
+              awk -F '\t' -v own="$GITHUB_RUN_ID" '$3 != own' > checks.tsv
+            tests=$(awk -F '\t' '$1 ~ /pytest-matrix-on/ && $2 == "success"' checks.tsv | wc -l)
+            cla=$(awk -F '\t' '$1 ~ /CLAssistant/ && $2 == "success"' checks.tsv | wc -l)
+            bad=$(awk -F '\t' '$2 != "success" && $2 != "skipped" && $2 != "neutral"' checks.tsv | wc -l)
+            echo "$commit: tests $tests, CLA $cla, not green $bad"
+            [ "$tests" -ge 1 ] && [ "$cla" -ge 1 ] && [ "$bad" = 0 ] && exit 0
+          done
+          echo "::error::No commit with these files has passed all checks."
+          exit 1
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          name: dist
-          path: dist/
+          python-version: '3.12'
+      - name: Build
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          python -m pip install --quiet build==1.3.0 twine==6.2.0
+          python -m build
+          python -m twine check --strict dist/*
+      - name: No secret and no path of our machines in the finished archives
+        run: |
+          set -euo pipefail
+          scan=$(mktemp -d); mkdir "$scan/sdist" "$scan/wheel"
+          curl --fail --silent --show-error --location --retry 3 --output "$scan/g.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz
+          echo "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  $scan/g.tar.gz" | sha256sum --check
+          tar -xzf "$scan/g.tar.gz" -C "$scan" gitleaks
+          tar -xzf dist/*.tar.gz -C "$scan/sdist"
+          python3 -m zipfile -e dist/*.whl "$scan/wheel"
+          "$scan/gitleaks" dir --redact --no-banner "$scan/sdist"
+          "$scan/gitleaks" dir --redact --no-banner "$scan/wheel"
+          ! grep -RIlE '/home/[[:alnum:]_-]+/proj/' "$scan/sdist" "$scan/wheel"
+          ! grep -hiE '^Requires-Dist: *(pymupdf|fitz)\b' "$scan"/wheel/*.dist-info/METADATA | grep -v 'extra *=='
+      - name: Notes and sums
+        run: |
+          set -euo pipefail
+          mkdir notes
+          awk -v v="${TAG#v}" 'index($0, "## [" v "]") == 1 {p=1; next} p && /^## \[/ {exit} p' CHANGELOG.md > notes/notes.md
+          [ -s notes/notes.md ] || { echo "::error::CHANGELOG.md says nothing about ${TAG#v}"; exit 1; }
+          (cd dist && sha256sum -- *) | tee notes/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release
+          path: |
+            dist/
+            notes/
+          if-no-files-found: error
 
   publish:
     needs: build
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || vars.SCITEX_CI_RUNS_ON || '["self-hosted","Linux","X64","scitex-ci"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     environment:
       name: pypi
-      url: https://pypi.org/p/scitex-audio
-    # id-token: write is what populates ACTIONS_ID_TOKEN_REQUEST_{TOKEN,URL},
-    # which publish-in-sif.sh uses to mint the OIDC JWT. Keep it.
     permissions:
       id-token: write
     steps:
-      # Need the repo checked out so .github/ci/publish-in-sif.sh is on disk
-      # (the build job uploaded only dist/).
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
-          name: dist
-          path: dist
-      # Manual OIDC trusted publishing INSIDE the SIF — pypa/gh-action-pypi-
-      # publish is a Docker action and the Spartan compute nodes have no Docker.
-      # publish-in-sif.sh: GitHub OIDC JWT (audience=pypi) → PyPI mint-token →
-      # twine upload dist/*. apptainer exec (no --cleanenv) passes the
-      # ACTIONS_ID_TOKEN_REQUEST_* env vars into the SIF. fail-loud at each step.
-      - name: Publish to PyPI via manual OIDC trusted publishing in the SIF
-        uses: scitex-ai/.github/.github/actions/sif-exec@ea6d46fd48d2c621a9dc56dd67c9e79139d2e4e2 # main 2026-11-29
+          name: release
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
         with:
-          inner: publish-in-sif.sh
-          args: "3.12"
+          packages-dir: dist/
 
-  release:
-    needs: [build, publish]
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || vars.SCITEX_CI_RUNS_ON || '["self-hosted","Linux","X64","scitex-ci"]') }}
+  github-release:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
-          ref: ${{ needs.build.outputs.version }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist
-      - name: Extract release notes from CHANGELOG.md
-        run: |
-          VERSION="${{ needs.build.outputs.version }}"
-          VERSION="${VERSION#v}"
-          awk -v v="$VERSION" '
-            $0 ~ "^## \\[" v "\\]" {p=1; next}
-            p && /^## \[/ {exit}
-            p
-          ' CHANGELOG.md > release-notes.md || true
-          if [ ! -s release-notes.md ]; then
-            echo "Release v${VERSION}. See CHANGELOG.md for details." > release-notes.md
-          fi
-      - name: Create GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "${{ needs.build.outputs.version }}" \
-            --title "${{ needs.build.outputs.version }}" \
-            --notes-file release-notes.md \
-            dist/*
+          name: release
+      - run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes/notes.md dist/*
