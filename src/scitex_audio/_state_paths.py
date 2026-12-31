@@ -1,6 +1,5 @@
-#!/usr/bin/env python3
 # Timestamp: "2026-05-19 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-audio/src/scitex_audio/_state_paths.py
+# File: src/scitex_audio/_state_paths.py
 
 """
 On-disk layout for scitex-audio state.

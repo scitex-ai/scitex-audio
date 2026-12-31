@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-03-14 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-python/src/scitex/audio/engines/_luxtts_engine.py
+# File: src/scitex/audio/engines/_luxtts_engine.py
 # ----------------------------------------
 
 """

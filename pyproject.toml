@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-audio"
-version = "0.4.3"
+version = "0.4.4"
 description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -185,6 +185,9 @@ env_allowlist = ["ELEVENLABS_API_KEY"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scitex_audio"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/.github"]
 
 # scitex-dev audits a mounted command group only with the word list that its
 # package ships, so an umbrella needs this file in the installed package.

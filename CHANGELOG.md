@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-31
+
 ### Added
 
 - `kokoro` backend: a Japanese voice that works offline (Kokoro v1.0 on onnxruntime). It speaks

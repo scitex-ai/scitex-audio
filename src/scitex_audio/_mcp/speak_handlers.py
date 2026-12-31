@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-06 23:02:43 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-python/src/scitex/audio/_mcp/speak_handlers.py
+# File: src/scitex/audio/_mcp/speak_handlers.py
 
 """Speak handlers for scitex.audio MCP server.
 

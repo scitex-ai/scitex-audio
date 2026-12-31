@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2025-12-27 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/audio/_mcp.tool_schemas.py
+# File: src/scitex/audio/_mcp.tool_schemas.py
 # ----------------------------------------
 
 """Tool schemas for the scitex-audio MCP server."""

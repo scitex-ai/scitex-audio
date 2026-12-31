@@ -104,6 +104,24 @@ jobs:
         with:
           inner: build-in-sif.sh
           args: "3.12"
+      - name: Scan the exact distributions before upload
+        run: |
+          set -euo pipefail
+          scan="$(mktemp -d)"
+          trap 'rm -rf -- "$scan"' EXIT
+          mkdir "$scan/contents" "$scan/contents/sdist" "$scan/contents/wheel"
+          curl --fail --silent --show-error --location --retry 2 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz \
+            --output "$scan/gitleaks.tar.gz"
+          (cd "$scan" && echo '79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  gitleaks.tar.gz' | sha256sum --check)
+          tar -xzf "$scan/gitleaks.tar.gz" -C "$scan" gitleaks
+          tar -xzf dist/*.tar.gz -C "$scan/contents/sdist"
+          python3 -m zipfile -e dist/*.whl "$scan/contents/wheel"
+          "$scan/gitleaks" dir --redact --no-banner "$scan/contents"
+          if grep -RIlE '/home/[[:alnum:]_-]+/proj/' "$scan/contents" >/dev/null; then
+            echo "::error::A distribution contains an absolute local project path"
+            exit 1
+          fi
       # upload-artifact is a JS action — runs fine on the self-hosted runner.
       - uses: actions/upload-artifact@v4
         with:

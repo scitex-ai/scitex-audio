@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2025-12-11 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/audio/engines/__init__.py
+# File: src/scitex/audio/engines/__init__.py
 # ----------------------------------------
 
 """
