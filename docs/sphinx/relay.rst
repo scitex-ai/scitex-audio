@@ -47,7 +47,7 @@ Add ``RemoteForward`` to your ``~/.ssh/config`` on the local machine:
 .. code-block:: text
 
    Host my-server
-     HostName 192.168.0.69
+     HostName 192.0.2.10
      User myuser
      RemoteForward 31293 127.0.0.1:31293   # Audio relay
 
