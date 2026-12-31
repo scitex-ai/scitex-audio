@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-12-11 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/audio/engines/pyttsx3_engine.py
+# File: src/scitex/audio/engines/pyttsx3_engine.py
 # ----------------------------------------
 
 """

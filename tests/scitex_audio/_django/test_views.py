@@ -61,8 +61,12 @@ def test_upload_returns_202_and_job(setup):
     client, root = setup
     # Act
     r = _upload(client, root.name, num_speakers="2")
+    job = r.json()
+    stored = _status(client, root.name, job["id"])
+    # The worker can advance the job before the upload response reads its state.
+    accepted = job["state"] in {"queued", "running", "done"}
     # Assert
-    assert (r.status_code, r.json()["state"]) == (202, "queued")
+    assert (r.status_code, accepted, stored["id"]) == (202, True, job["id"])
 
 
 def test_polled_job_finishes_and_txt_downloads(setup):

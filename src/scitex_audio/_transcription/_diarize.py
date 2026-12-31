@@ -7,7 +7,11 @@ Pipeline
 --------
 1. Hard diarization turns from the engine (default sherpa-onnx:
    pyannote segmentation-3.0 + ERes2Net + agglomerative clustering).
-   Passing ``num_speakers`` fixes the cluster count and improves accuracy.
+   With a known ``num_speakers`` the engine still counts freely (it finds
+   too many voices in a long recording) and the voices are then joined down
+   to that count, weighing talk time and difference (:func:`_join_to_count`).
+   Asking the engine for the count directly can leave one odd noise as a
+   "speaker" and put everybody else into the other one.
 2. One centroid per speaker: mean embedding of its turns, cut into
    <= 10 s windows (turns < 1.5 s are skipped unless a speaker has none
    longer).
@@ -148,6 +152,39 @@ def _merge_small_speakers(turns, cents, min_s: float) -> tuple[list, dict, list]
     return turns, cents, merged_log
 
 
+def _talk_seconds(turns) -> dict[int, float]:
+    talk: dict[int, float] = {}
+    for a, b, k in turns:
+        talk[k] = talk.get(k, 0.0) + (b - a)
+    return talk
+
+
+def _join_to_count(turns, cents, count: int) -> tuple[list, dict, list]:
+    """Join voices until ``count`` speakers are left (Ward's criterion).
+
+    The pair joined next has the smallest ``wa * wb / (wa + wb) * (1 - cos)``
+    with ``w`` = talk time. A short odd noise is therefore cheap to join, and
+    two people who both talk a lot stay apart.
+    """
+    cents, w = dict(cents), _talk_seconds(turns)
+    log = []
+    while len(cents) > count:
+        ks = sorted(cents)
+        C = np.stack([cents[k] for k in ks])
+        t = np.array([w[k] for k in ks])
+        cost = t[:, None] * t[None] / (t[:, None] + t[None]) * (1 - C @ C.T)
+        cost[np.tril_indices(len(ks))] = np.inf
+        i, j = np.unravel_index(int(np.argmin(cost)), cost.shape)
+        k_to, k_from = (ks[i], ks[j]) if t[i] >= t[j] else (ks[j], ks[i])
+        c = cents[k_to] * w[k_to] + cents[k_from] * w[k_from]
+        cents[k_to] = c / (np.linalg.norm(c) + 1e-9)
+        log.append({"from": k_from, "into": k_to, "seconds": round(w[k_from], 1)})
+        w[k_to] += w.pop(k_from)
+        del cents[k_from]
+    into = {k: _final(k, log) for k in {k for _, _, k in turns}}
+    return [(a, b, into[k]) for a, b, k in turns], cents, log
+
+
 def _final(k: int, merged_log: list[dict]) -> int:
     """Follow a merge chain (a -> b, later b -> c) to the surviving cluster."""
     for m in merged_log:
@@ -175,7 +212,9 @@ def diarize(
     audio : str, Path or numpy.ndarray
         Audio file or 16 kHz mono float32 samples. Processed locally.
     num_speakers : int, optional
-        Known number of speakers (recommended: fixes the cluster count).
+        Known number of speakers (recommended). Somebody who speaks only for
+        about a minute or less in a long meeting may still be put to another
+        speaker.
     segments : sequence, optional
         Units to label — :class:`Segment` objects, ``{"start","end"}``
         dicts or ``(start, end)`` tuples, typically ``transcript.segments``.
@@ -221,10 +260,16 @@ def diarize(
     kw = {}
     if progress and "progress" in inspect.signature(engine.diarize).parameters:
         kw["progress"] = lambda f: report(0.7 * f)
-    raw = engine.diarize(x, num_speakers, **kw)
+
+
+    def run(count):
+        found = [(float(a), float(b), int(k)) for a, b, k in engine.diarize(x, count, **kw)]
+        return [t for t in found if t[1] > t[0]]
+
+    turns = run(None)
+    if num_speakers and turns and len({k for _, _, k in turns}) < num_speakers:
+        turns = run(num_speakers)  # too few voices found: let the engine split
     report(0.7)
-    turns = [(float(a), float(b), int(k)) for a, b, k in raw]
-    turns = [t for t in turns if t[1] > t[0]]
     if not turns:
         return Diarization(labels=[], turns=[], speakers=[],
                            summary={"audio_seconds": round(total, 1), "n_turns": 0,
@@ -240,6 +285,9 @@ def diarize(
             if num_speakers is None
             else 0.0
         )
+    joined_log: list[dict] = []
+    if num_speakers:
+        turns, cents, joined_log = _join_to_count(turns, cents, num_speakers)
     turns, cents, merged_log = _merge_small_speakers(turns, cents, min_speaker_seconds)
 
     order: list[int] = []
@@ -299,6 +347,7 @@ def diarize(
             {"seconds": m["seconds"], "into": name_of[_final(m["into"], merged_log)]}
             for m in merged_log
         ],
+        "n_voices_joined": len(joined_log),
         "min_speaker_seconds": min_speaker_seconds,
         "source": "segments" if segments is not None else "turns",
         "n_turns": len(named_turns),
@@ -311,6 +360,13 @@ def diarize(
         "relative score, not a calibrated probability",
         "wall_seconds": round(time.time() - t0, 1),
     }
+    speech = sum(talk.values())
+    small = [k for k in names if talk.get(k, 0.0) < MIN_SPEAKER_SHARE * speech]
+    if small:
+        summary["issues"] = [
+            f"{k} has only {talk.get(k, 0.0):.0f} s of {speech:.0f} s speech; "
+            "check that it is a person of its own" for k in small
+        ]  # fmt: skip
     report(1.0)
     return Diarization(labels=out, turns=named_turns, speakers=names, summary=summary)
 

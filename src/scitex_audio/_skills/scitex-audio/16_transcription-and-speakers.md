@@ -92,8 +92,12 @@ The whisper.cpp `transcribe()` result dict also has a `quality` key.
 
 ## Speaker identification
 
-1. sherpa-onnx diarization produces hard speaker turns. `num_speakers`
-   fixes the number of clusters and is the main way to improve accuracy.
+1. sherpa-onnx diarization produces hard speaker turns. Give `num_speakers`
+   when it is known: it is the main way to improve accuracy. The voices are
+   then joined down to that number, weighing talk time and difference.
+   Limit: somebody who speaks for only about a minute or less in a long
+   meeting may be put to another speaker. A speaker with less than 5 % of the
+   speech is named under `issues` in the summary; listen to it.
 2. Each speaker gets a centroid: the mean ERes2Net embedding of its turns,
    cut into windows of at most 10 s.
 3. When the number of speakers is unknown, speakers with less than

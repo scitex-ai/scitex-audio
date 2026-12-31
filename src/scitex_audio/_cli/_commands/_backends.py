@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""``list-backends`` and ``check-backends`` commands for the scitex-audio CLI."""
+"""``list-backends`` and ``validate-backends`` commands for the scitex-audio CLI."""
 
 import sys
 
@@ -15,8 +15,8 @@ def register(group):
 
         \b
         Example:
-          scitex-audio backends
-          scitex-audio backends --json
+          scitex-audio list-backends
+          scitex-audio list-backends --json
         """
         try:
             from scitex_audio import FALLBACK_ORDER, available_backends
@@ -44,6 +44,14 @@ def register(group):
                     )
                     click.echo(f"  {i}. {b}: {status}")
 
+                status = (
+                    click.style("available", fg="green")
+                    if "kokoro" in backends
+                    else click.style("not set up", fg="red")
+                )
+                click.echo("\nOnly by name:")
+                click.echo(f"  kokoro (Japanese): {status}")
+
                 if not backends:
                     click.echo()
                     click.secho("No backends available!", fg="red")
@@ -56,11 +64,11 @@ def register(group):
             click.secho(f"Error: {e}", fg="red", err=True)
             sys.exit(1)
 
-    @group.command("check-backends")
+    @group.command("validate-backends")
     @click.option("--json", "as_json", is_flag=True, help="Output as JSON")
-    def check_backends(as_json):
+    def validate_backends(as_json):
         """
-        Check audio status (especially for WSL)
+        Validate audio output (especially for WSL)
 
         \b
         Checks:
@@ -71,8 +79,8 @@ def register(group):
 
         \b
         Example:
-          scitex-audio check
-          scitex-audio check --json
+          scitex-audio validate-backends
+          scitex-audio validate-backends --json
         """
         try:
             from scitex_audio import check_wsl_audio
@@ -128,7 +136,7 @@ def register(group):
             click.secho(f"Error: {e}", fg="red", err=True)
             sys.exit(1)
 
-    return list_backends, check_backends
+    return list_backends, validate_backends
 
 
 # EOF

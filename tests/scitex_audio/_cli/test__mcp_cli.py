@@ -7,7 +7,7 @@ import pytest
 from click.testing import CliRunner
 
 from scitex_audio._cli._main import audio
-from scitex_audio._cli._mcp_cli import mcp
+from scitex_audio._cli._mcp_cli import mcp, registered_tools
 
 
 @pytest.fixture
@@ -416,6 +416,31 @@ class TestMcpThroughRootGroup:
         result = runner.invoke(audio, ["mcp", "doctor"])
         # Assert
         assert result.exit_code == 0
+
+
+class TestRegisteredTools:
+    """list-tools reads the live FastMCP registry, so it cannot drift."""
+
+    def test_registry_includes_transcription_submit(self):
+        # Arrange
+        # Act
+        names = [t["name"] for t in registered_tools()]
+        # Assert
+        assert "audio_submit_transcription" in names
+
+    def test_registry_includes_skills_list(self):
+        # Arrange
+        # Act
+        names = [t["name"] for t in registered_tools()]
+        # Assert
+        assert "audio_skills_list" in names
+
+    def test_registry_descriptions_are_single_line(self):
+        # Arrange
+        # Act
+        multiline = [t for t in registered_tools() if "\n" in t["description"]]
+        # Assert
+        assert multiline == []
 
 
 # EOF

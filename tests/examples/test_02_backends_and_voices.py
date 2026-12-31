@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: /home/ywatanabe/proj/scitex-audio/tests/examples/test_02_backends_and_voices.py
+# File: tests/examples/test_02_backends_and_voices.py
 
 """Smoke test for examples/02_backends_and_voices.py.
 

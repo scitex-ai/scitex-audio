@@ -9,6 +9,8 @@ tags: [scitex-audio-available-backends]
 
 Fallback order (auto-selection): `elevenlabs` -> `luxtts` -> `gtts` -> `pyttsx3`
 
+`kokoro` (Japanese) speaks only when it is asked for by name, and never falls back.
+
 ## Summary table
 
 | Backend | Key | Quality | Offline | Speed range | Requires |
@@ -17,6 +19,7 @@ Fallback order (auto-selection): `elevenlabs` -> `luxtts` -> `gtts` -> `pyttsx3`
 | LuxTTS | `luxtts` | High | Yes | 2.0x default | `pip install git+https://github.com/ysharma3501/LuxTTS.git` |
 | Google TTS | `gtts` | Medium | No | 1.5x default | `pip install gTTS` |
 | System TTS | `pyttsx3` | Basic | Yes | rate in WPM | `pip install pyttsx3` + espeak-ng |
+| Kokoro (Japanese) | `kokoro` | High | Yes | `pace` in morae a minute | `pip install 'scitex-audio[all]'` + model folder |
 
 ## ElevenLabsTTS
 
@@ -106,10 +109,68 @@ Platform support:
 
 Install: `pip install scitex-audio[pyttsx3]`
 
+## KokoroTTS (Japanese, offline)
+
+```python
+from scitex_audio import KokoroTTS
+
+tts = KokoroTTS(
+    voice="jf_alpha:0.62+jf_tebukuro:0.38",   # one voice of the model, or a blend
+    readings={"数": "カズ"},                    # readings in katakana
+    pace=430,               # morae a minute to aim at (model speed 0.9 to 1.4); None: its own
+    model_dir=None,         # reads SCITEX_AUDIO_KOKORO_MODEL_DIR
+    num_threads=4,
+)
+tts.speak("数は 6 件です。")
+```
+
+- Environment: `SCITEX_AUDIO_KOKORO_MODEL_DIR`, a folder with `kokoro-v1.0.onnx` and
+  `voices-v1.0.bin` from https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0.
+  Nothing is downloaded; a missing file is an error.
+- Raises `ReadingInDoubtError` before speaking and names each word, see
+  [03_python-api](03_python-api.md). It speaks on this machine, not over the relay.
+- `speed` and `rate` have no effect, use `pace`.
+
+Install: `pip install 'scitex-audio[all]'` (Python 3.12 and below, as `misaki`)
+
+### Size and licences
+
+The Japanese packages take about 600 MB. They come with `all`, not with `dev`.
+The two model files are never downloaded: you put them into the folder yourself.
+
+| Part | For | Size on disk | Licence |
+|---|---|---|---|
+| unidic-lite 1.0.8 | reading of the voice | 249 MB | MIT; its dictionary UniDic: GPL, LGPL or BSD, as you choose |
+| sudachidict-core 20261015 | second dictionary of the check | 193 MB | Apache-2.0 |
+| sudachipy 0.7.0 | its program | 5 MB | Apache-2.0 |
+| pyopenjtalk-plus 0.4.1.post11 | first dictionary of the check | 139 MB | MIT; Open JTalk, HTS Engine, MeCab and the dictionary: BSD terms; a voice inside, not used here: CC BY 3.0 |
+| misaki 0.9.4 | phonemes for the voice | 15 MB | Apache-2.0 |
+| kokoro-v1.0.onnx | the model, not installed with it | 311 MB | Apache-2.0, as its page says |
+| voices-v1.0.bin | the voices, not installed with it | 27 MB | Apache-2.0, as its page says |
+
+### Credit to show
+
+The maker of the voice names two recordings under CC BY among its training audio, and CC BY
+asks for a credit. When you publish speech of this voice, show these lines with it, for
+example at the end of a video or on its page. The program does not add them for you:
+
+```text
+Voice: synthesized with Kokoro-82M (Apache License 2.0).
+Part of its training audio:
+Koniwa "tnc" (Television Nishinippon Corporation, CC BY 3.0),
+The SIWIS French Speech Synthesis Database (CC BY 4.0).
+```
+
+Links: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M),
+[Koniwa](https://github.com/koniwa/koniwa),
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/),
+[SIWIS](https://hdl.handle.net/10283/2353),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Installing all backends
 
 ```bash
-pip install scitex-audio[all]
+pip install scitex-audio[all]          # about 8.2 GB on Linux
 # or selectively:
 pip install scitex-audio[gtts,pyttsx3]
 pip install scitex-audio[elevenlabs]

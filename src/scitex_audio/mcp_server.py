@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-02-06 23:03:14 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-audio/src/scitex_audio/mcp_server.py
+# File: src/scitex_audio/mcp_server.py
 
 
 # Timestamp: 2026-01-15
@@ -99,6 +99,7 @@ if FASTMCP_AVAILABLE:
         fallback: bool = True,
         agent_id: Optional[str] = None,
         signature: bool = False,
+        readings: Optional[dict[str, str]] = None,
     ) -> str:
         """Convert text to speech with fallback (elevenlabs -> luxtts -> gtts -> pyttsx3).
 
@@ -115,7 +116,8 @@ if FASTMCP_AVAILABLE:
 
         Args:
             text: Text to convert to speech
-            backend: TTS backend (elevenlabs, luxtts, gtts, pyttsx3)
+            backend: TTS backend (elevenlabs, luxtts, gtts, pyttsx3; kokoro for
+                Japanese, offline: it refuses to speak a doubtful reading)
             voice: Voice/language
             rate: Speech rate (pyttsx3 only)
             speed: Speed multiplier for gtts (default 1.5)
@@ -124,6 +126,7 @@ if FASTMCP_AVAILABLE:
             fallback: Try next backend on failure
             agent_id: Agent identifier for tracking
             signature: Prepend hostname/project/branch to text
+            readings: kokoro only, words with their katakana: {"数": "カズ"}
         """
         from ._cross_process_lock import AudioPlaybackLock
         from ._speak import speak as tts_speak
@@ -179,6 +182,7 @@ if FASTMCP_AVAILABLE:
                     output_path=output_path,
                     fallback=fallback,
                     # mode=None uses SCITEX_AUDIO_MODE env (default: auto)
+                    **({"readings": readings} if readings else {}),
                 )
             finally:
                 lock.release()
@@ -424,131 +428,8 @@ def run_server(
         raise ValueError(f"Unknown transport: {transport}")
 
 
-def run_relay_server(
-    host: Optional[str] = None, port: Optional[int] = None, force: bool = False
-) -> None:
-    """Run HTTP relay server for remote audio playback.
-
-    This exposes simple REST endpoints that remote agents can connect to.
-    Unlike the MCP server, this uses standard HTTP POST/GET.
-
-    Args:
-        host: Host to bind to (default: 0.0.0.0)
-        port: Port to listen on (default: 31293)
-        force: If True, kill any existing process using the port
-
-    Endpoints:
-        POST /speak - Speak text
-        GET /health - Health check
-        GET /list_backends - List available backends
-    """
-    from ._branding import BRAND_NAME, DEFAULT_HOST, DEFAULT_PORT
-
-    host = host or DEFAULT_HOST
-    port = port or DEFAULT_PORT
-
-    if force:
-        from ._utils import kill_process_on_port
-
-        kill_process_on_port(port)
-
-    try:
-        from http.server import BaseHTTPRequestHandler, HTTPServer
-    except ImportError as e:
-        raise RuntimeError(f"HTTP server not available: {e}") from e
-
-    class RelayHandler(BaseHTTPRequestHandler):
-        """HTTP handler for audio relay requests."""
-
-        def _send_json(self, data: dict, status: int = 200) -> None:
-            """Send JSON response."""
-            import json
-
-            body = json.dumps(data, indent=2).encode("utf-8")
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_OPTIONS(self) -> None:
-            """Handle CORS preflight."""
-            self.send_response(200)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
-            self.end_headers()
-
-        def do_GET(self) -> None:
-            """Handle GET requests."""
-            import json
-
-            if self.path == "/health":
-                self._send_json({"status": "healthy", "server": BRAND_NAME})
-            elif self.path == "/list_backends":
-                from scitex_audio._mcp.server_tools import available_backends_tool
-
-                result = available_backends_tool()
-                self._send_json(json.loads(result))
-            else:
-                self._send_json({"error": "Not found"}, 404)
-
-        def do_POST(self) -> None:
-            """Handle POST requests."""
-            import json
-
-            if self.path == "/speak":
-                content_length = int(self.headers.get("Content-Length", 0))
-                body = self.rfile.read(content_length)
-                try:
-                    data = json.loads(body.decode("utf-8"))
-                    # Import speak directly from audio module (not MCP tool)
-                    from . import speak as tts_speak
-                    from ._cross_process_lock import AudioPlaybackLock
-
-                    # Acquire lock for FIFO
-                    lock = AudioPlaybackLock()
-                    lock.acquire(timeout=120.0)
-                    try:
-                        tts_speak(
-                            text=data.get("text", ""),
-                            backend=data.get("backend"),
-                            voice=data.get("voice"),
-                            rate=data.get("rate", 150),
-                            speed=data.get("speed", 1.5),
-                            play=data.get("play", True),
-                            fallback=data.get("fallback", True),
-                            mode="local",
-                        )
-                    finally:
-                        lock.release()
-
-                    self._send_json(
-                        {
-                            "success": True,
-                            "text": data.get("text", ""),
-                            "played": True,
-                            "timestamp": datetime.now().isoformat(),
-                        }
-                    )
-                except Exception as e:
-                    self._send_json({"success": False, "error": str(e)}, 500)
-            else:
-                self._send_json({"error": "Not found"}, 404)
-
-        def log_message(self, format: str, *args) -> None:
-            """Suppress default logging."""
-            pass
-
-    log.info(f"Starting {BRAND_NAME} relay server on {host}:{port}")
-    log.info("Endpoints: POST /speak, GET /health, GET /list_backends")
-    server = HTTPServer((host, port), RelayHandler)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        log.info("Shutting down relay server")
-        server.shutdown()
+# The HTTP relay lives in its own module; re-exported for existing imports.
+from ._relay import run_relay_server  # noqa: E402
 
 
 def main():

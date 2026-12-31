@@ -10,6 +10,9 @@ Backends (fallback order):
     - gtts: Google TTS (free, requires internet, speed=1.5)
     - pyttsx3: System TTS (offline, free, uses espeak/SAPI5)
 
+Only when asked for by name:
+    - kokoro: Kokoro (Japanese, offline, refuses to speak a doubtful reading)
+
 Speech-to-text + speaker identification (local only):
     from scitex_audio import transcribe_and_diarize, save_transcript
     tr = transcribe_and_diarize("meeting.mp3", num_speakers=4, language="ja")
@@ -40,7 +43,7 @@ try:
 except ImportError:  # pragma: no cover — only on ancient Pythons
     __version__ = "0.0.0+local"
 # Import from engines subpackage (hide module from dir())
-from ._engines import ElevenLabsTTS, GoogleTTS, LuxTTS, SystemTTS
+from ._engines import ElevenLabsTTS, GoogleTTS, KokoroTTS, LuxTTS, SystemTTS
 from ._engines._base import BaseTTS as _BaseTTS
 from ._engines._base import TTSBackend as _TTSBackend
 
@@ -100,10 +103,17 @@ def check_wsl_audio() -> dict:
     return result
 
 
+from typing import TYPE_CHECKING as _TYPE_CHECKING
+
 from ._audio_check import check_local_audio_available
 from ._env_registry import generate_template as generate_env_template
+from ._japanese import (
+    ReadingInDoubtError,
+    check_japanese_readings,
+    kokoro_phonemes,
+    normalize_japanese,
+)
 from ._stt import available_models, find_whisper_cli, find_whisper_model, transcribe
-from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 if _TYPE_CHECKING:
     from ._transcription import (
@@ -114,6 +124,9 @@ if _TYPE_CHECKING:
         TranscriptionJobs,
         TranscriptQualityError,
         apply_speaker_names,
+        check_speech,
+        compare_speech,
+        cut_recording,
         delete_transcription,
         diarize,
         ensure_diarization_models,
@@ -143,6 +156,9 @@ _FROM_TRANSCRIPTION = frozenset(
         "TranscriptQualityError",
         "TranscriptionJobs",
         "apply_speaker_names",
+        "check_speech",
+        "compare_speech",
+        "cut_recording",
         "delete_transcription",
         "diarize",
         "ensure_diarization_models",
@@ -177,6 +193,7 @@ def __getattr__(name: str):
 def __dir__() -> list:
     return sorted({*globals(), *_FROM_TRANSCRIPTION})
 
+
 from ._tts import TTS
 
 __all__ = [
@@ -188,12 +205,21 @@ __all__ = [
     "get_tts",
     "available_backends",
     "announce_context",
+    # Round trip: speech checked against its text
+    "check_speech",
+    "compare_speech",
+    # Japanese: readings settled before anything is spoken
+    "check_japanese_readings",
+    "kokoro_phonemes",
+    "normalize_japanese",
+    "ReadingInDoubtError",
     # Engine classes
     "TTS",
     "GoogleTTS",
     "ElevenLabsTTS",
     "SystemTTS",
     "LuxTTS",
+    "KokoroTTS",
     # Diagnostics
     "check_wsl_audio",
     "check_local_audio_available",
@@ -204,6 +230,8 @@ __all__ = [
     "find_whisper_cli",
     "find_whisper_model",
     "available_models",
+    # Removing passages from a recording
+    "cut_recording",
     # Transcription + speaker identification (faster-whisper / sherpa-onnx)
     "transcribe_audio",
     "diarize",
@@ -269,11 +297,17 @@ def available_backends() -> list[str]:
         if api_key:
             backends.append("elevenlabs")
 
+    if KokoroTTS and KokoroTTS.is_ready():
+        backends.append("kokoro")
+
     return backends
 
 
 def get_tts(backend: str | None = None, **kwargs) -> _BaseTTS:
     """Get a TTS instance for the specified backend."""
+    if backend == "kokoro" and KokoroTTS:
+        return KokoroTTS(**kwargs)  # says itself what is missing
+
     backends = available_backends()
 
     if not backends:

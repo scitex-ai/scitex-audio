@@ -7,6 +7,68 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-31
+
+### Added
+
+- `kokoro` backend: a Japanese voice that works offline (Kokoro v1.0 on onnxruntime). It speaks
+  only when asked for by name (`speak(text, backend="kokoro")`, `speak-text -b kokoro`), never
+  falls back to another voice, and refuses to speak while a reading is in doubt, naming the word.
+  The model folder comes from `SCITEX_AUDIO_KOKORO_MODEL_DIR` and is never downloaded. Give
+  readings with `readings={"数": "カズ"}` or `--reading 数=カズ`. Needs `scitex-audio[all]`
+  (Python 3.12 and below, as `misaki`).
+- `normalize_japanese(text, readings=None)` writes numbers with their counters as they are spoken
+  (6 件 as ロッケン, 2 日分 as フツカブン, 3 分の 1 as サンブンノイチ), in digits or in kanji (三件, 十四人), and
+  `check_japanese_readings(text, readings=None)` lists words whose reading is in doubt, by comparing
+  the voice's reading with OpenJTalk and Sudachi.
+- `cut_recording(...)` and `scitex-audio cut-audio` remove passages from a recording and join the rest
+  into a new file. Cuts move outward to nearby silence when available and report boundaries where no
+  silence was found. The source is read-only. Output transcripts use the new times and omit lines that
+  touch a removed passage.
+- `speak(..., round_trip=True)` and `scitex-audio speak-text --round-trip` transcribe the speech
+  again on this machine and list where it sounds different from the text, so that wrongly read
+  words are found. Off by default. `check_speech(audio, text)` does the same for a recording that
+  exists already. Japanese is compared by its reading. New extra: `scitex-audio[round-trip]`.
+
+### Fixed
+
+- **A known number of speakers no longer puts nearly everybody into one speaker.** In a
+  long meeting of two people `--speakers 2` could give one of them only about 2 % of the speech. The voices are now counted freely and joined down to the known number, weighing talk
+  time and difference. A speaker with less than 5 % of the speech is named under `issues`.
+
+### Changed
+
+- `skills` is scitex-dev's shared `skills_click_group`, now under
+  `scitex-audio dev skills` (§13); the hand-rolled `_cli/_skills.py` is gone.
+  Top-level `scitex-audio skills` forwards with a once-per-shell warning until
+  v0.5.0. `install`/`export` use the ecosystem's default folder; the old `--no-link` / `--claude-symlink` options are gone.
+- `check-backends` is renamed `validate-backends` (one checking verb
+  ecosystem-wide); `check-backends` forwards with a warning until v0.5.0 and
+  `check` redirects to the new name.
+- README: a transcription quick start (install, one command, output files,
+  speaker names), MCP connection and REST examples, Architecture as a mermaid
+  figure, two-row badges with Read the Docs, and a SciTeX Ecosystem section.
+- Tests: `tests/smoke/` (subprocess CLI happy paths, `smoke` marker) and
+  `tests/e2e/` (real faster-whisper `tiny` transcription, `e2e` marker, runs
+  only with `RUN_E2E=1`).
+- `scitex-dev>=0.42` (was a duplicated, looser pin).
+- The relay client and server now live in `scitex_audio._relay`
+  (`_client.py`, `_server.py`); `mcp_server.run_relay_server` is still
+  importable.
+
+### Fixed
+
+- The Web API of the standalone server (`scitex-audio gui serve`) accepts write calls such as
+  `POST /api/v1/audio/transcriptions/submit`. They were refused with 503 `idempotency storage is
+  not configured`. The same request sent twice, also at the same moment or after a restart of the
+  server, starts one job and gets the first answer again. The answers are kept for a day in
+  `<working dir>/.scitex/audio/runtime/idempotency/`; if that folder cannot be written, the
+  answer says so and nothing is started. (#72)
+- Running the tests no longer writes a `.pth` file into the site-packages of the
+  environment. That file stayed there afterwards, and every start of Python printed
+  an error where `coverage` was not installed. Child processes are now measured by
+  coverage's own setting in `pyproject.toml`.
+
 ## [0.4.3] - 2026-12-24
 
 ### Fixed

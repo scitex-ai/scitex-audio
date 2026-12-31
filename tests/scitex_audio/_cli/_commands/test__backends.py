@@ -16,13 +16,13 @@ class TestRegister:
         # Assert
         assert "list-backends" in group.commands
 
-    def test_register_attaches_check_backends(self):
+    def test_register_attaches_validate_backends(self):
         # Arrange
         group = click.Group()
         # Act
         register(group)
         # Assert
-        assert "check-backends" in group.commands
+        assert "validate-backends" in group.commands
 
 
 if __name__ == "__main__":
