@@ -137,13 +137,15 @@ def transcription_result(request, job_id: str, fmt: str):
     if fmt not in FORMATS:
         return _problem(404, "unknown format")
     try:
-        text = project_jobs(project).result(job_id, fmt)
+        data = project_jobs(project).export(job_id, fmt)
     except JobNotFound:
         return _problem(404, "transcription not found")
     except FileNotFoundError:
         return _problem(409, "the transcription has not finished")
-    response = HttpResponse(text, content_type=_MEDIA[fmt])
-    response["Content-Disposition"] = f'attachment; filename="transcript-{job_id[:8]}.{fmt}"'
+    response = HttpResponse(data, content_type=_MEDIA[fmt])
+    response["Content-Disposition"] = (
+        f'attachment; filename="transcript-{job_id[:8]}.{fmt}"'
+    )
     return response
 
 

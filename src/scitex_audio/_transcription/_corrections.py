@@ -6,7 +6,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ._models import Segment
+from ._models import Segment, Transcript
 
 CORRECTIONS_FILE = "corrections.json"
 MAX_CORRECTION_LENGTH = 4096
@@ -47,6 +47,45 @@ def latest_corrections(job_dir: Path) -> dict[str, dict]:
     except FileNotFoundError:
         return {}
     return {edit["sentence"]: edit for edit in _history(content)}
+
+
+def load_reviewed_transcript(
+    job_dir: str | Path, *, source: str | Path | None = None
+) -> tuple[Transcript, list[bool]]:
+    """Read a job's original transcript with saved edits and a checked flag per segment.
+
+    For a job that uses audio outside its folder, pass the authorized audio path
+    as ``source``. Edits are tied to the exact audio and original sentence.
+    If the audio is missing, the original text and unchecked flags are returned.
+    The calling application must authorize access to both the job and the audio.
+    """
+    folder = Path(job_dir)
+    transcript = Transcript.from_dict(
+        json.loads((folder / "raw.json").read_text("utf-8"))
+    )
+    checked = [False] * len(transcript.segments)
+    if not (folder / CORRECTIONS_FILE).exists():
+        return transcript, checked
+    edits = latest_corrections(folder)
+    if not edits:
+        return transcript, checked
+    if source is None:
+        source = next((path for path in folder.glob("input.*") if path.is_file()), None)
+    if source is None:
+        return transcript, checked
+
+    from scitex_sdk.file_versions import file_version
+
+    try:
+        version = file_version(Path(source))
+    except FileNotFoundError:
+        return transcript, checked
+    for index, segment in enumerate(transcript.segments):
+        edit = edits.get(sentence_key(version, index, segment))
+        if edit is not None:
+            segment.text = edit["text"]
+            checked[index] = True
+    return transcript, checked
 
 
 def save_correction(

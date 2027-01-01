@@ -26,9 +26,10 @@ import uuid
 from pathlib import Path
 from typing import Any, Mapping, Optional, Union
 
+from ._corrections import CORRECTIONS_FILE, load_reviewed_transcript
 from ._minutes import apply_speaker_names, minutes_bytes
 from ._models import Segment, Transcript
-from ._writers import save_transcript
+from ._writers import format_transcript, save_transcript
 
 __all__ = ["ALIVE", "CANCEL", "JobOpsMixin", "OWNER", "write_private", "read_partial", "AUDIO_SUFFIXES"]
 
@@ -210,12 +211,38 @@ class JobOpsMixin:
         return sorted(names)
 
     # ---------------------------------------------------------- minutes
-    def minutes(self, job_id: str, fmt: str = "md", title: Optional[str] = None) -> bytes:
-        """Meeting minutes of a finished job as ``md`` or ``docx`` bytes."""
+    def reviewed_transcript(self, job_id: str) -> tuple[Transcript, list[bool]]:
+        """Reviewed text and per-segment flags, with the original speaker labels."""
+        folder = self._job_dir(job_id)
+        source = None
+        if (folder / CORRECTIONS_FILE).exists():
+            try:
+                source = self.source_path(job_id)
+            except (FileNotFoundError, PermissionError):
+                pass
+        return load_reviewed_transcript(folder, source=source)
+
+    def minutes(
+        self, job_id: str, fmt: str = "md", title: Optional[str] = None
+    ) -> bytes:
+        """Reviewed meeting minutes of a finished job as Markdown, text or Word."""
         st = self.status(job_id)
-        tr = apply_speaker_names(self._raw(job_id), self.speaker_names(job_id))
-        title = title or st.get("options", {}).get("title") or st.get("source") or "Meeting minutes"
+        reviewed, _ = self.reviewed_transcript(job_id)
+        tr = apply_speaker_names(reviewed, self.speaker_names(job_id))
+        title = title or st.get("options", {}).get("title") or st.get("source")
         return minutes_bytes(tr, fmt, title=title)
+
+    def export(self, job_id: str, fmt: str, title: Optional[str] = None) -> bytes:
+        """Export reviewed minutes or a transcript, preserving the requested format."""
+        if fmt in ("md", "docx"):
+            return self.minutes(job_id, fmt, title=title)
+        result_path = self.result_path(job_id, fmt)
+        if (result_path.parent / CORRECTIONS_FILE).exists():
+            reviewed, checked = self.reviewed_transcript(job_id)
+            if any(checked):
+                named = apply_speaker_names(reviewed, self.speaker_names(job_id))
+                return format_transcript(named, fmt).encode("utf-8")
+        return result_path.read_text("utf-8").encode("utf-8")
 
     # ------------------------------------------------------------ input
     def source_path(self, job_id: str) -> Path:

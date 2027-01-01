@@ -61,6 +61,7 @@ _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 _CHUNK = 4 * 1024 * 1024
 _MINUTES_MEDIA = {
     "md": "text/markdown; charset=utf-8",
+    "txt": "text/plain; charset=utf-8",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 
@@ -282,7 +283,7 @@ def speakers(request, job_id: str):
 
 @require_safe
 def minutes(request, job_id: str, fmt: str):
-    """Download minutes as Markdown or Word."""
+    """Download reviewed minutes as Markdown, text or Word."""
     if fmt not in _MINUTES_MEDIA:
         return _problem(404, "unknown format")
     jobs, error = _jobs_or_error(request)

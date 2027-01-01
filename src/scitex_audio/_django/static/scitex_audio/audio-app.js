@@ -159,6 +159,7 @@ import {
     [
       ["Minutes (Word)", `minutes.docx`],
       ["Minutes (Markdown)", `minutes.md`],
+      ["Minutes (text)", `minutes.txt`],
       ["Transcript (txt)", `result.txt`],
       ["Subtitles (srt)", `result.srt`],
       ["Data (json)", `result.json`],

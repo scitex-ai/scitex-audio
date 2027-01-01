@@ -85,8 +85,7 @@ def export_transcription(
     import os
 
     jobs = local_jobs()
-    data = (jobs.minutes(job_id, format, title=title) if format in ("md", "docx")
-            else jobs.result(job_id, format).encode("utf-8"))  # fmt: skip
+    data = jobs.export(job_id, format, title=title)
     if path is None:
         return data
     out = Path(path).expanduser()

@@ -85,8 +85,8 @@ def test_minutes_header_lists_duration_and_speakers():
     # Act
     md = format_minutes(tr, title="定例会議", date="2026-12-16")
     # Assert
-    assert ("# 定例会議" in md, "- **Duration:** 00:01:15" in md,
-            "- **Date:** 2026-12-16" in md) == (True, True, True)  # fmt: skip
+    assert ("# 定例会議" in md, "- **録音時間:** 00:01:15" in md,
+            "- **日付:** 2026-12-16" in md) == (True, True, True)  # fmt: skip
 
 
 def test_save_minutes_md_is_private(tmp_path):
