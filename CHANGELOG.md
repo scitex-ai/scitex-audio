@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.12] - 2027-01-02
+
+### Added
+
+- Provide reusable eligibility and grouping for recorder intake notices.
+
 ## [0.4.11] - 2027-01-02
 
 ### Added
