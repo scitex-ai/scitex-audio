@@ -1,6 +1,6 @@
 import pytest
 
-from scitex_audio.recorder_usb import track_connections
+from scitex_audio._recorder._usb import track_connections
 
 
 def test_initial_poll_seeds_state_without_events():
