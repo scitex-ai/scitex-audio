@@ -8,7 +8,6 @@ project's job folder.
 from __future__ import annotations
 
 import json
-import math
 import mimetypes
 import re
 import subprocess
@@ -36,14 +35,15 @@ except ImportError as exc:
     ) from exc
 
 from .._rest import project_jobs
-from .._transcription._corrections import (
+from .._transcription._jobs import JobNotFound
+from .._transcription._minutes import speaker_minutes
+from ..recording_review import (
     CorrectionConflict,
     latest_corrections,
     save_correction,
     sentence_key,
+    waveform_peaks,
 )
-from .._transcription._jobs import JobNotFound
-from .._transcription._minutes import speaker_minutes
 from .views import _problem, _project
 
 __all__ = [
@@ -241,29 +241,12 @@ def waveform(request, job_id: str):
         duration = jobs.labelled_transcript(job_id).duration
     except (JobNotFound, FileNotFoundError, PermissionError):
         return _problem(404, "audio not found")
-    if not duration or not math.isfinite(duration) or duration <= 0:
-        return _problem(422, "audio duration unavailable")
-    sample_rate = 8000
-    window = math.ceil(duration * sample_rate / 480)
-    key = "lavfi.astats.Overall.Peak_level"
-    filters = (
-        f"aresample={sample_rate},asetnsamples=n={window}:p=0,"
-        "astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,"
-        f"ametadata=print:key={key}:file=-"
-    )
     try:
-        result = subprocess.run(
-            ["ffmpeg", "-nostdin", "-v", "error", "-t", str(duration),
-             "-i", str(path), "-map", "0:a:0", "-af", filters, "-f", "null", "-"],
-            capture_output=True, text=True, timeout=20, check=True,
-        )  # fmt: skip
+        peaks = waveform_peaks(path, duration)
+    except (TypeError, ValueError):
+        return _problem(422, "audio duration unavailable")
     except (OSError, subprocess.SubprocessError):
         return _problem(503, "waveform unavailable")
-    peaks = []
-    for line in result.stdout.splitlines():
-        if line.startswith(key + "="):
-            level = min(0.0, float(line.split("=", 1)[1]))
-            peaks.append(round(10 ** (level / 20), 4))
     if not peaks:
         return _problem(422, "audio samples unavailable")
     response = JsonResponse({"peaks": peaks})

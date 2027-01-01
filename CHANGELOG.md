@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.6] - 2027-01-02
+
+### Added
+
+- Add `scitex_audio.recording_review` for applications that store their own
+  recordings and transcripts. It provides local `waveform_peaks` and the
+  `sentence_key`, `latest_corrections`, `save_correction`, and
+  `CorrectionConflict` APIs shared with the recording screen.
+
 ## [0.4.5] - 2027-01-02
 
 ### Added

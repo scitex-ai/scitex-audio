@@ -2,14 +2,14 @@ import json
 
 import pytest
 
-from scitex_audio._transcription._corrections import (
-    CORRECTIONS_FILE,
+from scitex_audio import Segment
+from scitex_audio._transcription._corrections import CORRECTIONS_FILE
+from scitex_audio.recording_review import (
     CorrectionConflict,
     latest_corrections,
     save_correction,
     sentence_key,
 )
-from scitex_audio._transcription._models import Segment
 
 
 def test_sentence_key_changes_when_machine_text_changes():
