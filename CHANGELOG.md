@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.11] - 2027-01-02
+
+### Added
+
+- Provide reusable scheduling for recorder notices held overnight.
+
 ## [0.4.10] - 2027-01-02
 
 ### Added
