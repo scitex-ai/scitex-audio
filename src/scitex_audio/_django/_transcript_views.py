@@ -14,20 +14,47 @@ import re
 import subprocess
 
 try:
+    from django.conf import settings
     from django.http import FileResponse, HttpResponse, JsonResponse
     from django.views.decorators.csrf import csrf_protect
-    from django.views.decorators.http import require_POST, require_safe
+    from django.views.decorators.http import (
+        require_http_methods,
+        require_POST,
+        require_safe,
+    )
 except ImportError as exc:  # PS-233: [server] extra
     raise ImportError(
         "scitex_audio._django needs Django. Install with: pip install 'scitex-audio[server]'"
     ) from exc
 
+try:
+    from scitex_sdk.file_versions import FileBusy, file_version
+    from scitex_sdk.host import AccessError
+except ImportError as exc:
+    raise ImportError(
+        "Audio App transcript views require scitex-audio[server]."
+    ) from exc
+
 from .._rest import project_jobs
+from .._transcription._corrections import (
+    CorrectionConflict,
+    latest_corrections,
+    save_correction,
+    sentence_key,
+)
 from .._transcription._jobs import JobNotFound
 from .._transcription._minutes import speaker_minutes
 from .views import _problem, _project
 
-__all__ = ["transcript", "audio", "waveform", "speakers", "minutes", "resume"]
+__all__ = [
+    "transcript",
+    "correction",
+    "audio",
+    "waveform",
+    "speakers",
+    "minutes",
+    "resume",
+]
 
 _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 #: Largest slice answered for an open-ended Range request.
@@ -61,6 +88,28 @@ def transcript(request, job_id: str):
         if s.speaker and s.speaker not in labels:
             labels.append(s.speaker)
     mins = speaker_minutes(raw)
+    edits = latest_corrections(jobs.output_dir / job_id)
+    recording_version = None
+    if edits:
+        try:
+            recording_version = file_version(jobs.source_path(job_id))
+        except (JobNotFound, FileNotFoundError, PermissionError):
+            pass
+    segments = []
+    for index, segment in enumerate(raw.segments):
+        row = {
+            "start": segment.start,
+            "end": segment.end,
+            "text": segment.text,
+            "label": segment.speaker,
+            "p": segment.confidence,
+            "low": segment.low_confidence,
+        }
+        if recording_version is not None:
+            edit = edits.get(sentence_key(recording_version, index, segment))
+            if edit:
+                row["corrected_text"] = edit["text"]
+        segments.append(row)
     return JsonResponse({
         "id": job_id,
         "language": raw.language,
@@ -69,9 +118,71 @@ def transcript(request, job_id: str):
         "speakers": [{"label": k, "name": names.get(k, ""), "index": i,
                       "minutes": mins.get(k, 0.0)} for i, k in enumerate(labels)],
         "known_names": jobs.known_speaker_names(),
-        "segments": [{"start": s.start, "end": s.end, "text": s.text, "label": s.speaker,
-                      "p": s.confidence, "low": s.low_confidence} for s in raw.segments],
+        "segments": segments,
     }, json_dumps_params={"ensure_ascii": False})  # fmt: skip
+
+
+def _editor(request) -> str:
+    user = getattr(request, "user", None)
+    if getattr(user, "is_authenticated", False):
+        return str(user.get_username())
+    if getattr(settings, "SCITEX_APP_MODE", None) == "standalone":
+        return "local"
+    return ""
+
+
+@require_http_methods(["GET", "POST"])
+@csrf_protect
+def correction(request, job_id: str, index: int):
+    """Open or edit one sentence through the interactive project workspace."""
+    jobs, error = _jobs_or_error(request, write=request.method == "POST")
+    if error:
+        return error
+    editor = _editor(request)
+    if not editor:
+        return _problem(403, "Sign in to review a correction.")
+    try:
+        transcript = jobs.labelled_transcript(job_id)
+        segment = transcript.segments[index]
+        source = jobs.source_path(job_id)
+        job_dir = jobs.output_dir / job_id
+        key = sentence_key(file_version(source), index, segment)
+    except (JobNotFound, IndexError):
+        return _problem(404, "sentence not found")
+    except (FileNotFoundError, PermissionError):
+        return _problem(409, "recording or transcript unavailable")
+
+    try:
+        if request.method == "GET":
+            edit = latest_corrections(job_dir).get(key)
+        else:
+            payload = json.loads(request.body)
+            if not isinstance(payload, dict):
+                return _problem(400, "Send the sentence, revision and correction.")
+            if payload.get("sentence") != key:
+                raise CorrectionConflict("The sentence changed. Reopen it.")
+            edit = save_correction(
+                job_dir,
+                key,
+                expected_revision=payload.get("revision"),
+                text=payload.get("text"),
+                editor=editor,
+            )
+    except CorrectionConflict as err:
+        return _problem(409, str(err))
+    except FileBusy:
+        return _problem(503, "Another correction is being saved. Try again.")
+    except AccessError:
+        return _problem(403, "Correction storage is unavailable for this project.")
+    except ValueError as err:
+        return _problem(400, str(err))
+
+    response = JsonResponse({
+        "sentence": key, "heard": segment.text, "revision": 0, "text": segment.text,
+        **(edit or {}),
+    })  # fmt: skip
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @require_safe

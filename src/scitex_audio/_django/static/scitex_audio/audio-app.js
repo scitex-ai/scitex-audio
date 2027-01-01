@@ -1,7 +1,10 @@
 // Audio App: drag-and-drop upload, live progress, transcript view with
 // click-to-play timestamps, inline speaker naming and a download menu.
 // All URLs are relative to the app mount (no absolute /api paths).
-import { renderTranscriptRegions } from "./recording-review.js";
+import {
+  bindSentenceEditor,
+  renderTranscriptRegions,
+} from "./recording-review.js";
 
 (function () {
   "use strict";
@@ -22,6 +25,7 @@ import { renderTranscriptRegions } from "./recording-review.js";
     return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`;
   };
   const url = (path) => path + query;
+  const editSentence = bindSentenceEditor($("#audio-correction"), csrf);
 
   // ---------------------------------------------------------- upload
   const drop = $("#audio-drop");
@@ -442,7 +446,7 @@ import { renderTranscriptRegions } from "./recording-review.js";
     const idx = Object.fromEntries(
       data.speakers.map((s) => [s.label, s.index]),
     );
-    segRows = data.segments.map((seg) => {
+    segRows = data.segments.map((seg, sentenceIndex) => {
       const index = idx[seg.label];
       const speakerClass = index == null ? "spk-unknown" : `spk-${index % 8}`;
       const row = el("div", {
@@ -460,7 +464,30 @@ import { renderTranscriptRegions } from "./recording-review.js";
       const who = el("span", { class: "audio-who" }, nameOf(data, seg.label));
       if (seg.p !== null && seg.p !== undefined)
         who.title = `p = ${seg.p.toFixed(2)}`;
-      row.append(time, who, el("span", {}, seg.text));
+      const sentence = el("span", { class: "audio-sentence" });
+      const words = el("span", {}, seg.corrected_text ?? seg.text);
+      const edit = el(
+        "button",
+        {
+          type: "button",
+          class: "audio-edit",
+          "aria-label": `Edit transcript at ${clock(seg.start)}`,
+        },
+        "Edit",
+      );
+      edit.addEventListener("click", () => {
+        editSentence(
+          url(
+            `transcriptions/${encodeURIComponent(data.id)}/corrections/${sentenceIndex}`,
+          ),
+          (corrected) => {
+            seg.corrected_text = corrected;
+            words.textContent = corrected;
+          },
+        );
+      });
+      sentence.append(words, edit);
+      row.append(time, who, sentence);
       list.append(row);
       return { row, seg, speakerClass, speakerName: who.textContent };
     });

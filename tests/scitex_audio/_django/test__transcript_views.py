@@ -16,9 +16,13 @@ def finished(request):
     root = _host.new_project(f"t-{request.node.name[:40]}")
     client = Client()
     f = SimpleUploadedFile("定例会議.wav", _host.wav_bytes(), content_type="audio/wav")
-    job = client.post(f"/transcriptions/?project={root.name}", {"file": f, "num_speakers": "2"})
+    job = client.post(
+        f"/transcriptions/?project={root.name}", {"file": f, "num_speakers": "2"}
+    )
     job_id = job.json()["id"]
-    _host.wait_done(lambda: client.get(f"/transcriptions/{job_id}/?project={root.name}").json())
+    _host.wait_done(
+        lambda: client.get(f"/transcriptions/{job_id}/?project={root.name}").json()
+    )
     return client, root.name, job_id
 
 
@@ -44,6 +48,39 @@ def test_upload_name_becomes_the_display_title(finished):
     assert st["options"]["title"] == "定例会議.wav"
 
 
+def test_correction_survives_reload_beside_original(finished):
+    # Arrange
+    client, project, job_id = finished
+    url = f"/transcriptions/{job_id}/corrections/0?project={project}"
+    edit = client.get(url).json()
+    # Act
+    response = client.post(
+        url,
+        data=json.dumps({**edit, "text": "訂正した文"}),
+        content_type="application/json",
+    )
+    segment = _get(client, project, job_id, "transcript").json()["segments"][0]
+    # Assert
+    assert (response.status_code, segment["text"], segment["corrected_text"]) == (
+        200,
+        edit["heard"],
+        "訂正した文",
+    )
+
+
+def test_correction_rejects_stale_revision(finished):
+    # Arrange
+    client, project, job_id = finished
+    url = f"/transcriptions/{job_id}/corrections/0?project={project}"
+    edit = client.get(url).json()
+    request = {"data": json.dumps(edit), "content_type": "application/json"}
+    client.post(url, **request)
+    # Act
+    result = client.post(url, **request)
+    # Assert
+    assert result.status_code == 409
+
+
 def test_audio_without_range_is_the_whole_file(finished):
     # Arrange
     client, project, job_id = finished
@@ -51,7 +88,11 @@ def test_audio_without_range_is_the_whole_file(finished):
     r = _get(client, project, job_id, "audio")
     body = b"".join(r.streaming_content)
     # Assert
-    assert (r.status_code, len(body), r["Accept-Ranges"]) == (200, len(_host.wav_bytes()), "bytes")
+    assert (r.status_code, len(body), r["Accept-Ranges"]) == (
+        200,
+        len(_host.wav_bytes()),
+        "bytes",
+    )
 
 
 def test_audio_range_returns_partial_content(finished):
@@ -61,7 +102,11 @@ def test_audio_range_returns_partial_content(finished):
     # Act
     r = _get(client, project, job_id, "audio", HTTP_RANGE="bytes=100-199")
     # Assert
-    assert (r.status_code, len(r.content), r["Content-Range"]) == (206, 100, f"bytes 100-199/{size}")
+    assert (r.status_code, len(r.content), r["Content-Range"]) == (
+        206,
+        100,
+        f"bytes 100-199/{size}",
+    )
 
 
 def test_audio_suffix_range_returns_the_tail(finished):
@@ -134,7 +179,10 @@ def test_transcript_reports_saved_names_and_suggestions(finished):
     # Act
     data = _get(client, project, job_id, "transcript").json()
     # Assert
-    assert ([s["name"] for s in data["speakers"]], data["known_names"]) == (["", "新井"], ["新井"])
+    assert ([s["name"] for s in data["speakers"]], data["known_names"]) == (
+        ["", "新井"],
+        ["新井"],
+    )
 
 
 def test_minutes_md_downloads_with_names(finished):
@@ -182,4 +230,7 @@ def test_page_ships_the_app_script_and_drop_zone(finished):
     # Act
     html = client.get(f"/?project={project}").content.decode()
     # Assert
-    assert ("scitex_audio/audio-app.js" in html, 'id="audio-drop"' in html) == (True, True)
+    assert ("scitex_audio/audio-app.js" in html, 'id="audio-drop"' in html) == (
+        True,
+        True,
+    )

@@ -113,6 +113,18 @@
       </details>
     </div>
     <div id="audio-segments" class="audio-segments"></div>
+    <dialog id="audio-correction" aria-labelledby="audio-correction-title">
+      <form>
+        <h3 id="audio-correction-title">Edit transcript</h3>
+        <p>Original transcription</p>
+        <blockquote data-original></blockquote>
+        <label for="audio-correction-text">Correction</label>
+        <textarea id="audio-correction-text" rows="4" maxlength="4096" required></textarea>
+        <p data-error role="status"></p>
+        <button type="button" data-cancel>Cancel</button>
+        <button type="submit">Save correction</button>
+      </form>
+    </dialog>
   </section>
 </div>
 {% endblock %}
