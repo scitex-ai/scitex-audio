@@ -133,6 +133,15 @@ def test_browser_asset_is_served(setup):
     assert r["Content-Type"].startswith("text/javascript")
 
 
+def test_recording_review_is_served_as_a_browser_module(setup):
+    # Arrange
+    client, root = setup
+    # Act
+    response = client.get(f"/assets/recording-review.js?project={root.name}")
+    # Assert
+    assert b"export function renderTranscriptRegions" in response.content
+
+
 def test_manifest_names_served_operations():
     # Arrange
     from pathlib import Path
@@ -141,7 +150,12 @@ def test_manifest_names_served_operations():
 
     from scitex_audio._rest import PLUGIN
 
-    manifest = json.loads((Path(__file__).resolve().parents[3] / "src/scitex_audio/_django/manifest.json").read_text())
+    manifest = json.loads(
+        (
+            Path(__file__).resolve().parents[3]
+            / "src/scitex_audio/_django/manifest.json"
+        ).read_text()
+    )
     served = {o.operation_id for o in operations(PLUGIN)}
     # Act
     declared = {a["operation"] for a in manifest["actions"]}

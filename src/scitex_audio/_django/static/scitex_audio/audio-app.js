@@ -1,6 +1,8 @@
 // Audio App: drag-and-drop upload, live progress, transcript view with
 // click-to-play timestamps, inline speaker naming and a download menu.
 // All URLs are relative to the app mount (no absolute /api paths).
+import { renderTranscriptRegions } from "./recording-review.js";
+
 (function () {
   "use strict";
   const root = document.querySelector("[data-audio-app]");
@@ -229,9 +231,14 @@
       const { peaks } = await response.json();
       if (signal.aborted || !peaks.length) return;
       const width = waveform.viewBox.baseVal.width;
-      const path = peaks.map((peak, index) => {
-        const x = (((index + 0.5) * width) / peaks.length).toFixed(2);
-        const height = Math.max(0.4, peak * 48);
+      const stride = Math.ceil(peaks.length / 220);
+      const samples = [];
+      for (let i = 0; i < peaks.length; i += stride) {
+        samples.push(Math.max(...peaks.slice(i, i + stride)));
+      }
+      const path = samples.map((peak, index) => {
+        const x = (((index + 0.5) * width) / samples.length).toFixed(2);
+        const height = Math.max(0.4, peak * 42);
         return `M${x} ${(50 - height).toFixed(2)}V${(50 + height).toFixed(2)}`;
       });
       $("#audio-wave-peaks").setAttribute("d", path.join(" "));
@@ -245,31 +252,15 @@
   }
 
   function renderWaveSpeakers() {
-    const duration = player.duration;
-    if (!Number.isFinite(duration) || duration <= 0) {
-      waveSpeakers.replaceChildren();
-      return;
-    }
-    const { width, height } = waveform.viewBox.baseVal;
-    const regions = document.createDocumentFragment();
-    for (const { row, seg, speakerClass } of segRows) {
-      if (
-        row.hidden ||
-        !Number.isFinite(seg.start) ||
-        !Number.isFinite(seg.end)
-      )
-        continue;
-      const start = Math.max(0, seg.start);
-      const end = Math.min(duration, seg.end);
-      if (end <= start) continue;
-      const region = document.createElementNS(waveform.namespaceURI, "rect");
-      region.setAttribute("class", `audio-wave-region ${speakerClass}`);
-      region.setAttribute("x", (start / duration) * width);
-      region.setAttribute("width", ((end - start) / duration) * width);
-      region.setAttribute("height", height);
-      regions.append(region);
-    }
-    waveSpeakers.replaceChildren(regions);
+    const regions = segRows
+      .filter(({ row }) => !row.hidden)
+      .map(({ seg, speakerClass, speakerName }) => ({
+        start: seg.start,
+        end: seg.end,
+        className: `audio-wave-region ${speakerClass}`,
+        label: `${clock(seg.start)} · ${speakerName} · ${seg.text}`,
+      }));
+    renderTranscriptRegions(waveform, waveSpeakers, player.duration, regions);
   }
 
   function updateWaveform() {
@@ -286,7 +277,17 @@
       `${clock(t)} of ${clock(duration)}`,
     );
     $("#audio-wave-time").textContent = `${clock(t)} / ${clock(duration)}`;
-    play.textContent = player.paused ? "Play" : "Pause";
+    play.setAttribute("aria-label", player.paused ? "Play" : "Pause");
+    play.dataset.playing = String(!player.paused);
+  }
+
+  function updateTimeline() {
+    if (Number.isFinite(player.duration)) {
+      $("#audio-wave-start").textContent = clock(0);
+      $("#audio-wave-mid").textContent = clock(player.duration / 2);
+      $("#audio-wave-end").textContent = clock(player.duration);
+    }
+    renderWaveSpeakers();
   }
 
   function seekWaveform(time) {
@@ -336,7 +337,7 @@
   ]) {
     player.addEventListener(event, updateWaveform);
   }
-  player.addEventListener("durationchange", renderWaveSpeakers);
+  player.addEventListener("durationchange", updateTimeline);
 
   function nameOf(data, label) {
     const s = data.speakers.find((x) => x.label === label);
@@ -461,7 +462,7 @@
         who.title = `p = ${seg.p.toFixed(2)}`;
       row.append(time, who, el("span", {}, seg.text));
       list.append(row);
-      return { row, seg, speakerClass };
+      return { row, seg, speakerClass, speakerName: who.textContent };
     });
   }
 

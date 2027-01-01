@@ -82,17 +82,26 @@
     <audio id="audio-player" controls preload="metadata"></audio>
     <div id="audio-wave-player" class="audio-wave-player" hidden>
       <div class="audio-wave-controls">
-        <button id="audio-wave-play" class="stx-button" type="button">Play</button>
+        <button id="audio-wave-play" class="audio-wave-play" type="button" aria-label="Play">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path class="play-icon" d="m9 5 11 7-11 7Z" />
+            <path class="pause-icon" d="M9 5v14m6-14v14" />
+          </svg>
+        </button>
         <span id="audio-wave-time" class="muted"></span>
       </div>
       <svg id="audio-waveform" class="audio-waveform" viewBox="0 0 960 100"
            preserveAspectRatio="none" role="slider" tabindex="0"
            aria-label="Playback position on volume waveform" aria-valuemin="0"
            aria-valuemax="0" aria-valuenow="0">
+        <path class="audio-wave-grid" d="M240 10V90 M480 10V90 M720 10V90 M0 50H960" />
         <g id="audio-wave-speakers" aria-hidden="true"></g>
         <path id="audio-wave-peaks"></path>
         <line id="audio-wave-head" x1="0" x2="0" y1="0" y2="100"></line>
       </svg>
+      <div class="audio-wave-scale" aria-hidden="true">
+        <span id="audio-wave-start"></span><span id="audio-wave-mid"></span><span id="audio-wave-end"></span>
+      </div>
     </div>
     <div class="audio-review-tools">
       <div id="audio-speaker-filters" role="group" aria-label="Filter by speaker"></div>
@@ -110,5 +119,5 @@
 
 {% block extra_js %}
   <script type="module" src="{% app_static 'scitex_sdk/ui/js/app/app-header.js' %}"></script>
-  <script src="{% app_static 'scitex_audio/audio-app.js' %}"></script>
+  <script type="module" src="{% app_static 'scitex_audio/audio-app.js' %}"></script>
 {% endblock %}

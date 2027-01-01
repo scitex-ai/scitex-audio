@@ -123,6 +123,9 @@ body select {
 }
 .audio-wave-player {
   margin: 0.75rem 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
 }
 .audio-wave-controls {
   display: flex;
@@ -130,27 +133,75 @@ body select {
   gap: 0.75rem;
   margin-bottom: 0.4rem;
 }
+.audio-wave-play {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--border-default);
+  background: var(--bg-muted);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.audio-wave-play:hover {
+  border-color: var(--accent);
+}
+.audio-wave-play svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.audio-wave-play .pause-icon,
+.audio-wave-play[data-playing="true"] .play-icon {
+  display: none;
+}
+.audio-wave-play[data-playing="true"] .pause-icon {
+  display: inline;
+}
+.audio-wave-controls .muted,
+.audio-wave-scale {
+  font-variant-numeric: tabular-nums;
+}
+.audio-wave-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
 .audio-waveform {
   display: block;
   box-sizing: border-box;
   width: 100%;
   height: 6rem;
-  border: 1px solid var(--border-default);
-  border-radius: 0.4rem;
-  background: var(--bg-surface);
+  background: var(--bg-muted);
   cursor: pointer;
 }
 #audio-wave-peaks {
   fill: none;
   stroke: var(--text-primary);
-  stroke-width: 1.5;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-opacity: 0.74;
 }
-#audio-wave-speakers {
+.audio-wave-grid {
+  fill: none;
+  stroke: var(--border-default);
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+#audio-wave-peaks,
+#audio-wave-head {
   pointer-events: none;
 }
 .audio-wave-region {
   fill: var(--spk);
-  fill-opacity: 0.28;
+  fill-opacity: 0.12;
+  stroke: var(--spk);
+  stroke-opacity: 0.32;
+  vector-effect: non-scaling-stroke;
 }
 #audio-wave-head {
   stroke: var(--text-primary);
@@ -202,7 +253,6 @@ body select {
   align-items: center;
   gap: 0.35rem;
   padding: 0.25rem 0.5rem;
-  border-radius: 999px;
   border: 1px solid var(--border-default);
 }
 .audio-speaker .stx-input {
@@ -221,7 +271,6 @@ body select {
   grid-template-columns: 5.5rem 8rem 1fr;
   gap: 0.5rem;
   padding: 0.3rem 0.4rem;
-  border-radius: 6px;
   align-items: baseline;
 }
 .audio-seg[hidden] {
