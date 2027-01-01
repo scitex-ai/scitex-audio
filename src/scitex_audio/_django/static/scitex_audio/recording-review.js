@@ -25,3 +25,68 @@ export function renderTranscriptRegions(waveform, layer, duration, segments) {
   }
   layer.replaceChildren(regions);
 }
+
+export function bindSentenceEditor(dialog, csrf) {
+  const form = dialog.querySelector("form");
+  const text = form.querySelector("textarea");
+  const original = form.querySelector("[data-original]");
+  const error = form.querySelector("[data-error]");
+  const save = form.querySelector('[type="submit"]');
+  let current;
+
+  async function request(path, options) {
+    const response = await fetch(path, {
+      credentials: "same-origin",
+      ...options,
+    });
+    const result = await response.json();
+    if (!response.ok)
+      throw new Error(result.error || "Transcript edit failed.");
+    return result;
+  }
+
+  form.querySelector("[data-cancel]").onclick = () => dialog.close();
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const session = current;
+    if (!session?.record || save.disabled) return;
+    save.disabled = true;
+    error.textContent = "";
+    const { sentence, revision } = session.record;
+    try {
+      const result = await request(session.path, {
+        method: "POST",
+        headers: { "X-CSRFToken": csrf, "Content-Type": "application/json" },
+        body: JSON.stringify({ sentence, revision, text: text.value }),
+      });
+      session.onSave(result.text);
+      if (current === session && dialog.open) dialog.close();
+    } catch (reason) {
+      if (current === session) error.textContent = reason.message;
+    } finally {
+      if (current === session) save.disabled = false;
+    }
+  });
+
+  return async (path, onSave) => {
+    const session = { path, onSave };
+    current = session;
+    original.textContent = "";
+    error.textContent = "Loading…";
+    text.value = "";
+    save.disabled = true;
+    dialog.showModal();
+    try {
+      const result = await request(path);
+      if (current !== session || !dialog.open) return;
+      session.record = result;
+      original.textContent = result.heard;
+      text.value = result.text;
+      error.textContent = "";
+      save.disabled = false;
+      text.focus();
+    } catch (reason) {
+      if (current === session) error.textContent = reason.message;
+    }
+  };
+}
