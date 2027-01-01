@@ -54,6 +54,7 @@
   <p id="audio-message" class="muted" role="status"></p>
 
   <h2>Transcriptions</h2>
+  <div class="audio-jobs-scroll" role="region" aria-label="Transcriptions" tabindex="0">
   <table class="audio-jobs">
     <thead><tr><th>Recording</th><th>State</th><th>Progress</th><th>Quality</th><th>Speakers</th><th></th></tr></thead>
     <tbody id="audio-jobs">
@@ -71,6 +72,7 @@
     {% endfor %}
     </tbody>
   </table>
+  </div>
 
   <section id="audio-transcript" class="audio-transcript" hidden>
     <div class="audio-transcript-head">
@@ -78,15 +80,56 @@
       <div id="audio-transcript-menu"></div>
     </div>
     <audio id="audio-player" controls preload="metadata"></audio>
-    <p class="muted">Name the speakers after listening. Names are saved with this recording and used in the transcript and the minutes. Click a timestamp to play from there.</p>
-    <datalist id="audio-known-names"></datalist>
-    <div id="audio-speakers" class="audio-speakers"></div>
+    <div id="audio-wave-player" class="audio-wave-player" hidden>
+      <div class="audio-wave-controls">
+        <button id="audio-wave-play" class="audio-wave-play" type="button" aria-label="Play">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path class="play-icon" d="m9 5 11 7-11 7Z" />
+            <path class="pause-icon" d="M9 5v14m6-14v14" />
+          </svg>
+        </button>
+        <span id="audio-wave-time" class="muted"></span>
+      </div>
+      <svg id="audio-waveform" class="audio-waveform" viewBox="0 0 960 100"
+           preserveAspectRatio="none" role="slider" tabindex="0"
+           aria-label="Playback position on volume waveform" aria-valuemin="0"
+           aria-valuemax="0" aria-valuenow="0">
+        <path class="audio-wave-grid" d="M240 10V90 M480 10V90 M720 10V90 M0 50H960" />
+        <g id="audio-wave-speakers" aria-hidden="true"></g>
+        <path id="audio-wave-peaks"></path>
+        <line id="audio-wave-head" x1="0" x2="0" y1="0" y2="100"></line>
+      </svg>
+      <div class="audio-wave-scale" aria-hidden="true">
+        <span id="audio-wave-start"></span><span id="audio-wave-mid"></span><span id="audio-wave-end"></span>
+      </div>
+    </div>
+    <div class="audio-review-tools">
+      <div id="audio-speaker-filters" role="group" aria-label="Filter by speaker"></div>
+      <span id="audio-speaker-count" class="muted" role="status"></span>
+      <details id="audio-speaker-editor">
+        <summary>Edit speaker names</summary>
+        <datalist id="audio-known-names"></datalist>
+        <div id="audio-speakers" class="audio-speakers"></div>
+      </details>
+    </div>
     <div id="audio-segments" class="audio-segments"></div>
+    <dialog id="audio-correction" aria-labelledby="audio-correction-title">
+      <form>
+        <h3 id="audio-correction-title">Edit transcript</h3>
+        <p>Original transcription</p>
+        <blockquote data-original></blockquote>
+        <label for="audio-correction-text">Correction</label>
+        <textarea id="audio-correction-text" rows="4" maxlength="4096" required></textarea>
+        <p data-error role="status"></p>
+        <button type="button" data-cancel>Cancel</button>
+        <button type="submit">Save correction</button>
+      </form>
+    </dialog>
   </section>
 </div>
 {% endblock %}
 
 {% block extra_js %}
   <script type="module" src="{% app_static 'scitex_sdk/ui/js/app/app-header.js' %}"></script>
-  <script src="{% app_static 'scitex_audio/audio-app.js' %}"></script>
+  <script type="module" src="{% app_static 'scitex_audio/audio-app.js' %}"></script>
 {% endblock %}

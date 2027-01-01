@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-audio"
-version = "0.4.4"
+version = "0.4.5"
 description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -92,7 +92,7 @@ docx = [
 # by a SciTeX host such as the Hub.
 server = [
     "django>=4.2",
-    "scitex-sdk[gui]>=0.5.26",
+    "scitex-sdk[gui]>=0.5.40",
 ]
 dev = [
     "elevenlabs",
@@ -101,7 +101,7 @@ dev = [
     "django>=4.2",
     "openapi-spec-validator",
     "python-docx>=1.1",
-    "scitex-sdk[gui]>=0.5.26",
+    "scitex-sdk[gui]>=0.5.40",
     "sherpa-onnx>=1.12",
     "huggingface-hub",
     "pytest-asyncio",

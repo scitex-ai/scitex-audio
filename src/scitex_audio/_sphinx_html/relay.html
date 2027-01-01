@@ -133,7 +133,7 @@ scitex-audio<span class="w"> </span>relay<span class="w"> </span>--port<span cla
 <h3>Step 2: SSH Tunnel<a class="headerlink" href="#step-2-ssh-tunnel" title="Link to this heading"></a></h3>
 <p>Add <code class="docutils literal notranslate"><span class="pre">RemoteForward</span></code> to your <code class="docutils literal notranslate"><span class="pre">~/.ssh/config</span></code> on the local machine:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Host my-server
-  HostName 192.168.0.69
+  HostName 192.0.2.10
   User myuser
   RemoteForward 31293 127.0.0.1:31293   # Audio relay
 </pre></div>
