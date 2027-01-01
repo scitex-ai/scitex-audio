@@ -1,4 +1,4 @@
-"""Peak amplitudes for displaying a local recording."""
+"""Peak amplitudes for displaying a local recording in the review interface."""
 
 from __future__ import annotations
 
