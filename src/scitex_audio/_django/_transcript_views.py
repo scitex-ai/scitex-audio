@@ -8,8 +8,10 @@ project's job folder.
 from __future__ import annotations
 
 import json
+import math
 import mimetypes
 import re
+import subprocess
 
 try:
     from django.http import FileResponse, HttpResponse, JsonResponse
@@ -25,7 +27,7 @@ from .._transcription._jobs import JobNotFound
 from .._transcription._minutes import speaker_minutes
 from .views import _problem, _project
 
-__all__ = ["transcript", "audio", "speakers", "minutes", "resume"]
+__all__ = ["transcript", "audio", "waveform", "speakers", "minutes", "resume"]
 
 _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 #: Largest slice answered for an open-ended Range request.
@@ -113,6 +115,47 @@ def audio(request, job_id: str):
     return resp
 
 
+@require_safe
+def waveform(request, job_id: str):
+    """Return peak amplitudes without buffering the decoded recording."""
+    jobs, error = _jobs_or_error(request)
+    if error:
+        return error
+    try:
+        path = jobs.source_path(job_id)
+        duration = jobs.labelled_transcript(job_id).duration
+    except (JobNotFound, FileNotFoundError, PermissionError):
+        return _problem(404, "audio not found")
+    if not duration or not math.isfinite(duration) or duration <= 0:
+        return _problem(422, "audio duration unavailable")
+    sample_rate = 8000
+    window = math.ceil(duration * sample_rate / 480)
+    key = "lavfi.astats.Overall.Peak_level"
+    filters = (
+        f"aresample={sample_rate},asetnsamples=n={window}:p=0,"
+        "astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,"
+        f"ametadata=print:key={key}:file=-"
+    )
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-nostdin", "-v", "error", "-t", str(duration),
+             "-i", str(path), "-map", "0:a:0", "-af", filters, "-f", "null", "-"],
+            capture_output=True, text=True, timeout=20, check=True,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return _problem(503, "waveform unavailable")
+    peaks = []
+    for line in result.stdout.splitlines():
+        if line.startswith(key + "="):
+            level = min(0.0, float(line.split("=", 1)[1]))
+            peaks.append(round(10 ** (level / 20), 4))
+    if not peaks:
+        return _problem(422, "audio samples unavailable")
+    response = JsonResponse({"peaks": peaks})
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 @require_POST
 @csrf_protect
 def speakers(request, job_id: str):
@@ -134,7 +177,9 @@ def speakers(request, job_id: str):
         return _problem(409, "the transcription has not finished")
     except ValueError as err:
         return _problem(400, str(err))
-    return JsonResponse({"speaker_names": merged}, json_dumps_params={"ensure_ascii": False})
+    return JsonResponse(
+        {"speaker_names": merged}, json_dumps_params={"ensure_ascii": False}
+    )
 
 
 @require_safe

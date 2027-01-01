@@ -80,6 +80,19 @@
       <div id="audio-transcript-menu"></div>
     </div>
     <audio id="audio-player" controls preload="metadata"></audio>
+    <div id="audio-wave-player" class="audio-wave-player" hidden>
+      <div class="audio-wave-controls">
+        <button id="audio-wave-play" class="stx-button" type="button">Play</button>
+        <span id="audio-wave-time" class="muted"></span>
+      </div>
+      <svg id="audio-waveform" class="audio-waveform" viewBox="0 0 960 100"
+           preserveAspectRatio="none" role="slider" tabindex="0"
+           aria-label="Playback position on volume waveform" aria-valuemin="0"
+           aria-valuemax="0" aria-valuenow="0">
+        <path id="audio-wave-peaks"></path>
+        <line id="audio-wave-head" x1="0" x2="0" y1="0" y2="100"></line>
+      </svg>
+    </div>
     <div class="audio-review-tools">
       <div id="audio-speaker-filters" role="group" aria-label="Filter by speaker"></div>
       <span id="audio-speaker-count" class="muted" role="status"></span>

@@ -1,6 +1,7 @@
 """Audio App transcript endpoints: transcript JSON, ranged audio, names, minutes, resume."""
 
 import json
+import shutil
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
@@ -80,6 +81,16 @@ def test_audio_unsatisfiable_range_is_416(finished):
     r = _get(client, project, job_id, "audio", HTTP_RANGE="bytes=999999999-")
     # Assert
     assert r.status_code == 416
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="waveform needs ffmpeg")
+def test_waveform_reflects_varying_audio_amplitudes(finished):
+    # Arrange
+    client, project, job_id = finished
+    # Act
+    peaks = _get(client, project, job_id, "waveform").json()["peaks"]
+    # Assert
+    assert 1 < len(peaks) <= 480 and 0 <= min(peaks) < max(peaks) <= 1
 
 
 def _rename(client, project, job_id, names):

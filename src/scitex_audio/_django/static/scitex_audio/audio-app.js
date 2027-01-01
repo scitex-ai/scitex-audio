@@ -126,15 +126,24 @@
   // ------------------------------------------------------ transcript
   const panel = $("#audio-transcript");
   const player = $("#audio-player");
+  const wavePlayer = $("#audio-wave-player");
+  const waveform = $("#audio-waveform");
+  const play = $("#audio-wave-play");
   const filters = $("#audio-speaker-filters");
   let segRows = [];
   let selectedSpeaker = null;
 
+  let opening = 0;
+  let waveRequest;
+
   async function openTranscript(id, row) {
+    const request = ++opening;
+    waveRequest?.abort();
     tbody.querySelectorAll("tr.is-open").forEach((r) => r.classList.remove("is-open"));
     if (row) row.classList.add("is-open");
     const r = await fetch(url(`transcriptions/${id}/transcript`), { credentials: "same-origin" });
     const data = await r.json();
+    if (request !== opening) return;
     if (!r.ok) { message.textContent = data.error; return; }
     panel.hidden = false;
     panel.dataset.job = id;
@@ -142,13 +151,105 @@
     $("#audio-transcript-meta").textContent =
       `${clock(data.duration)} · ${data.language || "?"} · quality ${data.quality.status || "?"}`;
     $("#audio-transcript-menu").replaceChildren(downloadMenu(id));
+    wavePlayer.hidden = true;
+    player.hidden = false;
     player.src = url(`transcriptions/${id}/audio`);
+    waveRequest = new AbortController();
+    loadWaveform(id, waveRequest.signal);
     selectedSpeaker = null;
     $("#audio-speaker-editor").open = false;
     renderSpeakers(id, data);
     renderSegments(data);
     renderSpeakerFilters(data);
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function loadWaveform(id, signal) {
+    try {
+      const response = await fetch(url(`transcriptions/${id}/waveform`), {
+        signal,
+      });
+      if (!response.ok) return;
+      const { peaks } = await response.json();
+      if (signal.aborted || !peaks.length) return;
+      const width = waveform.viewBox.baseVal.width;
+      const path = peaks.map((peak, index) => {
+        const x = (((index + 0.5) * width) / peaks.length).toFixed(2);
+        const height = Math.max(0.4, peak * 48);
+        return `M${x} ${(50 - height).toFixed(2)}V${(50 + height).toFixed(2)}`;
+      });
+      $("#audio-wave-peaks").setAttribute("d", path.join(" "));
+      wavePlayer.hidden = false;
+      player.hidden = true;
+      updateWaveform();
+    } catch {
+      // The native player is already available if the waveform request fails.
+    }
+  }
+
+  function updateWaveform() {
+    const t = player.currentTime;
+    const duration = Number.isFinite(player.duration) ? player.duration : 0;
+    const x = duration ? (t / duration) * waveform.viewBox.baseVal.width : 0;
+    const head = $("#audio-wave-head");
+    head.setAttribute("x1", x);
+    head.setAttribute("x2", x);
+    waveform.setAttribute("aria-valuemax", duration.toFixed(2));
+    waveform.setAttribute("aria-valuenow", t.toFixed(2));
+    waveform.setAttribute(
+      "aria-valuetext",
+      `${clock(t)} of ${clock(duration)}`,
+    );
+    $("#audio-wave-time").textContent = `${clock(t)} / ${clock(duration)}`;
+    play.textContent = player.paused ? "Play" : "Pause";
+  }
+
+  function seekWaveform(time) {
+    if (Number.isFinite(player.duration)) {
+      player.currentTime = Math.max(0, Math.min(time, player.duration));
+      updateWaveform();
+    }
+  }
+
+  function togglePlayback() {
+    if (player.paused)
+      player.play().catch(() => {
+        message.textContent = "Could not play this recording.";
+      });
+    else player.pause();
+  }
+
+  play.addEventListener("click", togglePlayback);
+  waveform.addEventListener("click", (event) => {
+    const bounds = waveform.getBoundingClientRect();
+    seekWaveform(
+      ((event.clientX - bounds.left) / bounds.width) * player.duration,
+    );
+  });
+  waveform.addEventListener("keydown", (event) => {
+    const times = {
+      ArrowLeft: player.currentTime - 1,
+      ArrowRight: player.currentTime + 1,
+      ArrowDown: player.currentTime - 1,
+      ArrowUp: player.currentTime + 1,
+      Home: 0,
+      End: player.duration,
+    };
+    if (Object.hasOwn(times, event.key)) seekWaveform(times[event.key]);
+    else if (event.key === " " || event.key === "Enter") togglePlayback();
+    else return;
+    event.preventDefault();
+  });
+  for (const event of [
+    "loadedmetadata",
+    "durationchange",
+    "seeked",
+    "timeupdate",
+    "play",
+    "pause",
+    "ended",
+  ]) {
+    player.addEventListener(event, updateWaveform);
   }
 
   function nameOf(data, label) {
