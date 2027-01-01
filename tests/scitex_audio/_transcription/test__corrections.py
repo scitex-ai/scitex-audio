@@ -5,7 +5,10 @@ import pytest
 from scitex_sdk.file_versions import file_version
 
 from scitex_audio import Segment, Transcript, recording_review
-from scitex_audio._transcription._corrections import CORRECTIONS_FILE
+from scitex_audio._transcription._corrections import (
+    CORRECTIONS_FILE,
+    CorrectionUnavailable,
+)
 from scitex_audio._transcription._jobs import TranscriptionJobs
 from scitex_audio.recording_review import (
     CorrectionConflict,
@@ -206,3 +209,22 @@ def test_review_reads_history_saved_before_missing_file_tracking(saved_job):
     reviewed, _ = recording_review.load_reviewed_transcript(job)
     # Assert
     assert reviewed.segments[0].text == "新しい訂正。"
+
+
+@pytest.mark.parametrize("fmt", ["txt", "md", "docx"])
+@pytest.mark.parametrize("payload", [{}, {"text": None}, {"text": " "}])
+def test_export_refuses_malformed_saved_correction(saved_job, fmt, payload):
+    # Arrange
+    job, _ = saved_job
+    path = job / CORRECTIONS_FILE
+    history = json.loads(path.read_text(encoding="utf-8"))
+    latest = history["corrections"][1]
+    del latest["text"]
+    latest.update(payload)
+    path.write_text(json.dumps(history), encoding="utf-8")
+    jobs = TranscriptionJobs(job.parent)
+    # Act
+    export = jobs.export
+    # Assert
+    with pytest.raises(CorrectionUnavailable, match="correction file is invalid"):
+        export(job.name, fmt)

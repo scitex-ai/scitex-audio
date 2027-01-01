@@ -43,7 +43,31 @@ def sentence_key(recording_version: str, index: int, segment: Segment) -> str:
 
 
 def _history(content: bytes | None) -> list[dict]:
-    return [] if content is None else json.loads(content)["corrections"]
+    if content is None:
+        return []
+    try:
+        records = json.loads(content)["corrections"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise CorrectionUnavailable("The saved correction file is invalid.") from exc
+    if not isinstance(records, list):
+        raise CorrectionUnavailable("The saved correction file is invalid.")
+    for edit in records:
+        if not isinstance(edit, dict):
+            raise CorrectionUnavailable("The saved correction file is invalid.")
+        sentence = edit.get("sentence")
+        text = edit.get("text")
+        revision = edit.get("revision")
+        if (
+            not isinstance(sentence, str)
+            or not sentence
+            or not isinstance(text, str)
+            or not text.strip()
+            or len(text) > MAX_CORRECTION_LENGTH
+            or type(revision) is not int
+            or revision < 1
+        ):
+            raise CorrectionUnavailable("The saved correction file is invalid.")
+    return records
 
 
 def latest_corrections(job_dir: Path) -> dict[str, dict]:
@@ -68,10 +92,7 @@ def latest_corrections(job_dir: Path) -> dict[str, dict]:
         raise CorrectionUnavailable(
             "The saved correction file cannot be read."
         ) from exc
-    try:
-        return {edit["sentence"]: edit for edit in _history(content)}
-    except (ValueError, KeyError, TypeError) as exc:
-        raise CorrectionUnavailable("The saved correction file is invalid.") from exc
+    return {edit["sentence"]: edit for edit in _history(content)}
 
 
 def load_reviewed_transcript(
