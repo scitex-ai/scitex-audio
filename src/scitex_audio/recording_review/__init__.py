@@ -4,6 +4,7 @@ Transcription corrections and subject notes require the ``server`` extra. The ca
 application is responsible for authorizing access to its recordings and jobs.
 """
 
+from .._recorder._subject_handover import archive_selected_subject_notes
 from .._recorder._subject_notes import append_approved_subject_note
 from .._transcription._corrections import (
     CorrectionConflict,
@@ -16,6 +17,7 @@ from ._waveform import waveform_peaks
 __all__ = [
     "CorrectionConflict",
     "append_approved_subject_note",
+    "archive_selected_subject_notes",
     "latest_corrections",
     "save_correction",
     "sentence_key",

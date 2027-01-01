@@ -3,7 +3,10 @@ from datetime import datetime, timezone
 
 import pytest
 
-from scitex_audio.recording_review import append_approved_subject_note
+from scitex_audio.recording_review import (
+    append_approved_subject_note,
+    archive_selected_subject_notes,
+)
 
 
 @pytest.fixture
@@ -112,3 +115,52 @@ def test_refuses_an_existing_subject_file_with_wider_permissions(private_notes):
     # Assert
     with pytest.raises(PermissionError, match="private file"):
         append_to_visible_file()
+
+
+@pytest.fixture
+def review_plan():
+    first = {
+        "subject_id": "alpha",
+        "started_at": "2027-01-02T09:00:00+09:00",
+        "summary": "一つ目の要約",
+        "excerpt": "一つ目の引用",
+    }
+    second = {**first, "subject_id": "beta", "excerpt": "二つ目の引用"}
+    return [
+        {
+            "number": "123",
+            "routes": {
+                "first": "一つ目の要約\n一つ目の引用",
+                "second": "一つ目の要約\n二つ目の引用",
+            },
+            "subject_notes": {"first": [first], "second": [second]},
+        }
+    ]
+
+
+def test_partial_approval_archives_only_selected_routes(private_notes, review_plan):
+    # Arrange
+    selected = [("123", "first", review_plan[0]["routes"]["first"])]
+    destinations = {"alpha": private_notes, "beta": private_notes}
+    # Act
+    count = archive_selected_subject_notes(review_plan, selected, destinations)
+    # Assert
+    assert (count, sorted(path.name for path in private_notes.glob("*.txt"))) == (
+        1,
+        ["alpha.txt"],
+    )
+
+
+def test_approval_cannot_archive_unshared_text(private_notes, review_plan):
+    # Arrange
+    row = review_plan[0]
+    row["subject_notes"]["first"][0]["summary"] = "別の内容"
+    selected = [("123", "first", row["routes"]["first"])]
+
+    # Act
+    def archive():
+        archive_selected_subject_notes(review_plan, selected, {"alpha": private_notes})
+
+    # Assert
+    with pytest.raises(ValueError, match="missing from the approved handover"):
+        archive()
