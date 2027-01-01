@@ -26,8 +26,10 @@ def test_overnight_notices_use_local_morning(stamp, release):
     assert actual == expected
 
 
-@pytest.mark.parametrize("offset", [-1, 0])
-def test_intake_groups_hold_night_batch_until_morning(offset):
+@pytest.mark.parametrize(
+    ("offset", "expected_order"), [(-1, ("day",)), (0, ("night", "day"))]
+)
+def test_intake_groups_hold_night_batch_until_morning(offset, expected_order):
     # Arrange
     local = timezone(timedelta(hours=9))
     morning = datetime(2027, 1, 1, 7, tzinfo=local)
@@ -43,12 +45,13 @@ def test_intake_groups_hold_night_batch_until_morning(offset):
         (day + 2, None, None),
         (early, None, 4.0),
     ]
+    expected = {
+        "day": (None, [(day, -1.0)]),
+        "night": (morning, [(evening, 3.0), (early, 4.0)]),
+    }
     # Act
     groups = intake_notice_groups(
         records, {reported}, cutoff, morning.timestamp() + offset, local
     )
     # Assert
-    expected = {None: [(day, -1.0)]}
-    if offset == 0:
-        expected = {morning: [(evening, 3.0), (early, 4.0)], **expected}
-    assert list(groups.items()) == list(expected.items())
+    assert list(groups.items()) == [expected[group] for group in expected_order]
