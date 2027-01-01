@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.9] - 2027-01-02
+
+### Added
+
+- Reuse USB recorder connection tracking to suppress duplicate notices after
+  short reconnects.
+
 ## [0.4.8] - 2027-01-02
 
 ### Added
