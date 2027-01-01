@@ -12,6 +12,7 @@
 .audio-options .stx-field { min-width: 9rem; }
 body select { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-default); }
 
+.audio-jobs-scroll { overflow-x: auto; }
 .audio-jobs { width: 100%; border-collapse: collapse; }
 .audio-jobs th, .audio-jobs td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border-muted); font-size: .9rem; }
 .audio-jobs progress { width: 7rem; }
@@ -31,12 +32,65 @@ body select { background: var(--bg-surface); color: var(--text-primary); border:
 .audio-transcript { margin-top: 1.5rem; border-top: 1px solid var(--border-default); padding-top: 1rem; }
 .audio-transcript-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
 .audio-transcript audio { width: 100%; margin: .75rem 0; }
+.audio-review-tools {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+#audio-speaker-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.audio-speaker-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border-color: var(--border-default);
+}
+.audio-speaker-filter:hover,
+.audio-speaker-filter[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--bg-muted);
+}
+.audio-speaker-filter[aria-pressed="true"] {
+  font-weight: 700;
+}
+.audio-speaker-filter .dot {
+  color: var(--spk);
+}
+#audio-speaker-editor > summary {
+  cursor: pointer;
+  width: fit-content;
+}
 .audio-speakers { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
 .audio-speaker { display: flex; align-items: center; gap: .35rem; padding: .25rem .5rem; border-radius: 999px; border: 1px solid var(--border-default); }
 .audio-speaker .stx-input { width: 8.5rem; }
 .audio-speaker small { color: var(--text-muted); }
 .audio-segments { display: flex; flex-direction: column; gap: .15rem; }
 .audio-seg { display: grid; grid-template-columns: 5.5rem 8rem 1fr; gap: .5rem; padding: .3rem .4rem; border-radius: 6px; align-items: baseline; }
+.audio-seg[hidden] {
+  display: none;
+}
+.audio-who {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 36rem) {
+  .audio-app {
+    box-sizing: border-box;
+    width: min(100%, 100vw);
+    padding-inline: 0.75rem;
+  }
+  .audio-seg {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+  .audio-seg > :last-child {
+    grid-column: 1 / -1;
+  }
+}
 .audio-seg.is-active { background: var(--bg-muted); }
 .audio-seg.is-low .audio-who::after { content: "?"; color: var(--text-muted); }
 .audio-seg button.audio-time {

@@ -126,7 +126,9 @@
   // ------------------------------------------------------ transcript
   const panel = $("#audio-transcript");
   const player = $("#audio-player");
+  const filters = $("#audio-speaker-filters");
   let segRows = [];
+  let selectedSpeaker = null;
 
   async function openTranscript(id, row) {
     tbody.querySelectorAll("tr.is-open").forEach((r) => r.classList.remove("is-open"));
@@ -141,14 +143,59 @@
       `${clock(data.duration)} · ${data.language || "?"} · quality ${data.quality.status || "?"}`;
     $("#audio-transcript-menu").replaceChildren(downloadMenu(id));
     player.src = url(`transcriptions/${id}/audio`);
+    selectedSpeaker = null;
+    $("#audio-speaker-editor").open = false;
     renderSpeakers(id, data);
     renderSegments(data);
+    renderSpeakerFilters(data);
     panel.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function nameOf(data, label) {
     const s = data.speakers.find((x) => x.label === label);
-    return (s && s.name) || label || "";
+    return (s && s.name) || label || "Unknown speaker";
+  }
+
+  function renderSpeakerFilters(data) {
+    filters.replaceChildren();
+    const choices = [{ label: null }, ...data.speakers];
+    const labels = new Set(data.speakers.map(({ label }) => label));
+    if (data.segments.some((seg) => !labels.has(seg.label))) {
+      choices.push({ label: "", index: 0 });
+    }
+    choices.forEach(({ label, index }) => {
+      const button = el("button", {
+        type: "button",
+        class: "stx-button audio-speaker-filter",
+        "aria-pressed": String(label === selectedSpeaker),
+      });
+      if (label !== null) {
+        button.classList.add(`spk-${index % 8}`);
+        button.append(el("span", { class: "dot", "aria-hidden": "true" }, "●"));
+      }
+      button.append(label === null ? "All speakers" : nameOf(data, label));
+      button.addEventListener("click", () => {
+        selectedSpeaker = label;
+        filters.querySelectorAll("button").forEach((choice) => {
+          choice.setAttribute("aria-pressed", String(choice === button));
+        });
+        showSelectedSpeaker(data);
+      });
+      filters.append(button);
+    });
+    showSelectedSpeaker(data);
+  }
+
+  function showSelectedSpeaker(data) {
+    const labels = new Set(data.speakers.map(({ label }) => label));
+    let visible = 0;
+    segRows.forEach(({ row, seg }) => {
+      const label = labels.has(seg.label) ? seg.label : "";
+      row.hidden = selectedSpeaker !== null && selectedSpeaker !== label;
+      if (!row.hidden) visible += 1;
+    });
+    $("#audio-speaker-count").textContent =
+      `${visible} of ${segRows.length} segments`;
   }
 
   function renderSpeakers(id, data) {
@@ -174,6 +221,7 @@
         if (!r.ok) { message.textContent = body.error; return; }
         s.name = name.value.trim();
         renderSegments(data);
+        renderSpeakerFilters(data);
         message.textContent = `Saved: ${s.label} → ${s.name || s.label}`;
       };
       name.addEventListener("change", save);

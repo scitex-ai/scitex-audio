@@ -54,6 +54,7 @@
   <p id="audio-message" class="muted" role="status"></p>
 
   <h2>Transcriptions</h2>
+  <div class="audio-jobs-scroll" role="region" aria-label="Transcriptions" tabindex="0">
   <table class="audio-jobs">
     <thead><tr><th>Recording</th><th>State</th><th>Progress</th><th>Quality</th><th>Speakers</th><th></th></tr></thead>
     <tbody id="audio-jobs">
@@ -71,6 +72,7 @@
     {% endfor %}
     </tbody>
   </table>
+  </div>
 
   <section id="audio-transcript" class="audio-transcript" hidden>
     <div class="audio-transcript-head">
@@ -78,9 +80,15 @@
       <div id="audio-transcript-menu"></div>
     </div>
     <audio id="audio-player" controls preload="metadata"></audio>
-    <p class="muted">Name the speakers after listening. Names are saved with this recording and used in the transcript and the minutes. Click a timestamp to play from there.</p>
-    <datalist id="audio-known-names"></datalist>
-    <div id="audio-speakers" class="audio-speakers"></div>
+    <div class="audio-review-tools">
+      <div id="audio-speaker-filters" role="group" aria-label="Filter by speaker"></div>
+      <span id="audio-speaker-count" class="muted" role="status"></span>
+      <details id="audio-speaker-editor">
+        <summary>Edit speaker names</summary>
+        <datalist id="audio-known-names"></datalist>
+        <div id="audio-speakers" class="audio-speakers"></div>
+      </details>
+    </div>
     <div id="audio-segments" class="audio-segments"></div>
   </section>
 </div>
