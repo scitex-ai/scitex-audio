@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from scitex_audio._recorder._notices import overnight_release_at
+from scitex_audio._recorder._notices import intake_notice_groups, overnight_release_at
 
 
 @pytest.mark.parametrize(
@@ -24,3 +24,31 @@ def test_overnight_notices_use_local_morning(stamp, release):
     actual = overnight_release_at(timestamp_ns, local)
     # Assert
     assert actual == expected
+
+
+@pytest.mark.parametrize("offset", [-1, 0])
+def test_intake_groups_hold_night_batch_until_morning(offset):
+    # Arrange
+    local = timezone(timedelta(hours=9))
+    morning = datetime(2027, 1, 1, 7, tzinfo=local)
+    cutoff = int(datetime(2026, 12, 31, 21, tzinfo=local).timestamp()) * 10**9
+    hour = 3600 * 10**9
+    day, evening, early = (cutoff + hours * hour for hours in (1, 2, 6))
+    reported = day + 1
+    records = [
+        (evening, None, 3.0),
+        (day, None, -1.0),
+        (cutoff, None, 11.0),
+        (reported, None, 2.0),
+        (day + 2, None, None),
+        (early, None, 4.0),
+    ]
+    # Act
+    groups = intake_notice_groups(
+        records, {reported}, cutoff, morning.timestamp() + offset, local
+    )
+    # Assert
+    expected = {None: [(day, -1.0)]}
+    if offset == 0:
+        expected = {morning: [(evening, 3.0), (early, 4.0)], **expected}
+    assert list(groups.items()) == list(expected.items())
