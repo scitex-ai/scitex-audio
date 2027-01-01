@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from scitex_audio._recorder._notices import (
+    handover_notice_ids,
     intake_notice_groups,
     intake_notice_length_lines,
     overnight_release_at,
@@ -78,5 +79,19 @@ def test_intake_notice_describes_measured_and_unknown_lengths(batch, expected):
     recordings = iter(batch)
     # Act
     actual = intake_notice_length_lines(recordings)
+    # Assert
+    assert actual == expected
+
+
+@pytest.mark.parametrize(
+    ("cutoff", "expected"),
+    [(None, [4, 8, 12]), (8, [4, 8]), (3, []), (0, [])],
+)
+def test_handover_notices_require_delivery_and_accepted_intake(cutoff, expected):
+    # Arrange
+    delivered = {12, 8, 4, 1}
+    intake_accepted = {12, 8, 4, 2}
+    # Act
+    actual = handover_notice_ids(delivered, intake_accepted, cutoff)
     # Assert
     assert actual == expected

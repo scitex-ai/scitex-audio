@@ -50,3 +50,13 @@ def intake_notice_length_lines(batch: Iterable[tuple[int, float]]) -> list[str]:
     if unknown:
         lines.append(f"長さを計測できなかった録音 {unknown}件")
     return lines
+
+
+def handover_notice_ids(
+    delivered: Set[int], intake_accepted: Set[int], attachment_cutoff: int | None
+) -> list[int]:
+    """Return recording IDs ready for a handover notice in numeric order."""
+    ready = delivered & intake_accepted
+    if attachment_cutoff is None:
+        return sorted(ready)
+    return sorted(number for number in ready if number <= attachment_cutoff)
