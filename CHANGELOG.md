@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.6] - 2027-01-02
+
+### Added
+
+- Expose `waveform_peaks` for local audio and share it with the recording screen.
+- Expose `sentence_key`, `latest_corrections`, `save_correction`, and
+  `CorrectionConflict` for applications that store their own transcripts.
+
 ## [0.4.5] - 2027-01-02
 
 ### Added

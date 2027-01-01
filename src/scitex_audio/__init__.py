@@ -46,6 +46,7 @@ except ImportError:  # pragma: no cover — only on ancient Pythons
 from ._engines import ElevenLabsTTS, GoogleTTS, KokoroTTS, LuxTTS, SystemTTS
 from ._engines._base import BaseTTS as _BaseTTS
 from ._engines._base import TTSBackend as _TTSBackend
+from ._waveform import waveform_peaks
 
 
 def stop_speech() -> None:
@@ -179,6 +180,10 @@ _FROM_TRANSCRIPTION = frozenset(
     }
 )
 
+_CORRECTIONS = frozenset(
+    {"CorrectionConflict", "latest_corrections", "save_correction", "sentence_key"}
+)
+
 
 def __getattr__(name: str):
     if name in _FROM_TRANSCRIPTION:
@@ -187,11 +192,17 @@ def __getattr__(name: str):
         value = getattr(_transcription, name)
         globals()[name] = value
         return value
+    if name in _CORRECTIONS:
+        from ._transcription import _corrections
+
+        value = getattr(_corrections, name)
+        globals()[name] = value
+        return value
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def __dir__() -> list:
-    return sorted({*globals(), *_FROM_TRANSCRIPTION})
+    return sorted({*globals(), *_FROM_TRANSCRIPTION, *_CORRECTIONS})
 
 
 from ._tts import TTS
@@ -232,6 +243,11 @@ __all__ = [
     "available_models",
     # Removing passages from a recording
     "cut_recording",
+    "waveform_peaks",
+    "CorrectionConflict",
+    "latest_corrections",
+    "save_correction",
+    "sentence_key",
     # Transcription + speaker identification (faster-whisper / sherpa-onnx)
     "transcribe_audio",
     "diarize",
