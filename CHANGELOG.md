@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.13] - 2027-01-02
+
+### Added
+
+- Provide reusable duration formatting for recorder intake notices.
+
 ## [0.4.12] - 2027-01-02
 
 ### Added
