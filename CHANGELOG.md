@@ -7,6 +7,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.5] - 2027-01-02
+
+### Added
+
+- Review recordings with a volume waveform and time-aligned speaker bands.
+  Seek with the keyboard or pointer, and filter the waveform and transcript
+  by speaker.
+- Edit individual transcript segments while keeping the original text.
+  Corrections record the editor and timestamp, and reject stale revisions.
+
+### Fixed
+
+- Relay examples use a documentation-only IP address.
+
 ## [0.4.4] - 2026-12-31
 
 ### Added
