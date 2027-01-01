@@ -3,8 +3,11 @@ function mountWaveform(player) {
   if (!waveform) return;
 
   const audio = player.querySelector("[data-full-audio]");
-  const duration = Number(waveform.dataset.duration);
-  if (!(duration > 0)) return;
+  const configuredDuration = Number(waveform.dataset.duration);
+  const hasDuration = (value) => Number.isFinite(value) && value > 0;
+  let duration = 0;
+  let probed = false;
+  let restoreTime = null;
   const playhead = waveform.querySelector("[data-playhead]");
   const play = player.querySelector("[data-play-waveform]");
   const position = player.querySelector("[data-position]");
@@ -28,8 +31,10 @@ function mountWaveform(player) {
   }
 
   function update() {
+    if (restoreTime !== null) return;
     const time = audio.currentTime;
-    const x = Math.min(1, time / duration) * waveform.viewBox.baseVal.width;
+    const fraction = duration ? Math.min(1, time / duration) : 0;
+    const x = fraction * waveform.viewBox.baseVal.width;
     playhead.setAttribute("x1", String(x));
     playhead.setAttribute("x2", String(x));
     position.textContent = stamp(time);
@@ -51,12 +56,49 @@ function mountWaveform(player) {
   }
 
   function seek(seconds, end = null) {
+    restoreTime = null;
     stopAt = end;
-    audio.currentTime = Math.max(0, Math.min(seconds, duration - 0.001));
+    audio.currentTime = Math.max(
+      0,
+      duration ? Math.min(seconds, duration - 0.001) : seconds,
+    );
+    update();
+  }
+
+  function updateDuration() {
+    const candidate = hasDuration(configuredDuration)
+      ? configuredDuration
+      : audio.duration;
+    if (hasDuration(candidate)) {
+      duration = candidate;
+      if (restoreTime !== null) {
+        const previousTime = restoreTime;
+        restoreTime = null;
+        audio.currentTime = Math.min(previousTime, duration);
+      }
+      waveform.setAttribute("aria-valuemax", String(duration));
+      waveform.removeAttribute("aria-disabled");
+      waveform.setAttribute("tabindex", "0");
+    } else if (
+      audio.duration === Infinity &&
+      audio.readyState >= 1 &&
+      audio.paused &&
+      !probed
+    ) {
+      // MediaRecorder WebM may omit the duration. Chromium discovers it at EOF.
+      probed = true;
+      restoreTime = audio.currentTime;
+      try {
+        audio.currentTime = 1e10;
+      } catch {
+        restoreTime = null;
+      }
+    }
     update();
   }
 
   function startPlayback() {
+    if (restoreTime !== null) seek(restoreTime);
     error.hidden = true;
     audio.play().catch(() => {
       error.hidden = false;
@@ -69,15 +111,17 @@ function mountWaveform(player) {
   }
 
   waveform.setAttribute("role", "slider");
-  waveform.setAttribute("tabindex", "0");
+  waveform.setAttribute("tabindex", "-1");
   waveform.setAttribute("aria-valuemin", "0");
-  waveform.setAttribute("aria-valuemax", String(duration));
+  waveform.setAttribute("aria-disabled", "true");
   waveform.addEventListener("click", (event) => {
+    if (!duration) return;
     const bounds = waveform.getBoundingClientRect();
     seek(((event.clientX - bounds.left) / bounds.width) * duration);
     startPlayback();
   });
   waveform.addEventListener("keydown", (event) => {
+    if (!duration) return;
     const times = {
       ArrowLeft: audio.currentTime - 1,
       ArrowRight: audio.currentTime + 1,
@@ -109,6 +153,17 @@ function mountWaveform(player) {
   );
   audio.addEventListener("loadedmetadata", () => {
     error.hidden = true;
+    updateDuration();
+  });
+  audio.addEventListener("durationchange", updateDuration);
+  audio.addEventListener("emptied", () => {
+    restoreTime = null;
+    probed = false;
+    duration = 0;
+    waveform.setAttribute("aria-disabled", "true");
+    waveform.setAttribute("tabindex", "-1");
+    waveform.removeAttribute("aria-valuemax");
+    updateDuration();
   });
 
   for (const segment of segments) {
@@ -119,7 +174,7 @@ function mountWaveform(player) {
     });
   }
   play.hidden = false;
-  update();
+  updateDuration();
 }
 
 for (const player of document.querySelectorAll(
