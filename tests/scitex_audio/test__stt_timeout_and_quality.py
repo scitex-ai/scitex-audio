@@ -18,7 +18,11 @@ from scitex_audio import transcribe, transcribe_audio
 from scitex_audio._cli._commands._stt import EXIT_LOOP, register
 from scitex_audio._stt import DEFAULT_TIMEOUT, resolve_stt_timeout
 
-ENV_KEYS = ("SCITEX_AUDIO_STT_TIMEOUT", "SCITEX_AUDIO_WHISPER_CLI", "SCITEX_AUDIO_WHISPER_MODEL")
+ENV_KEYS = (
+    "SCITEX_AUDIO_STT_TIMEOUT",
+    "SCITEX_AUDIO_WHISPER_CLI",
+    "SCITEX_AUDIO_WHISPER_MODEL",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -32,18 +36,22 @@ def restore_env():
             os.environ[k] = v
 
 
-def _fake_cli(tmp_path, lines, sleep=0.0):
+def _fake_cli(tmp_path, lines, sleep=0.0, stderr=b"", returncode=0):
     body = textwrap.dedent(
         f"""\
         #!{sys.executable}
+        import sys
         import time
         time.sleep({sleep})
         for i, text in enumerate({lines!r}):
-            print(f"[00:00:{{i:02d}}.000 --> 00:00:{{i + 1:02d}}.000]  {{text}}")
+            line = f"[00:00:{{i:02d}}.000 --> 00:00:{{i + 1:02d}}.000]  {{text}}"
+            sys.stdout.buffer.write(line.encode("utf-8") + b"\\n")
+        sys.stderr.buffer.write({stderr!r})
+        sys.exit({returncode})
         """
     )
     path = tmp_path / "whisper-cli"
-    path.write_text(body)
+    path.write_text(body, encoding="utf-8")
     path.chmod(0o700)
     return str(path)
 
@@ -129,14 +137,33 @@ def test_looping_whisper_cli_is_reported(tmp_path, wav, model_file):
     assert result["quality"]["status"] == "loop"
 
 
-def test_transcribe_audio_whisper_cpp_backend_returns_transcript(tmp_path, wav, model_file):
+def test_transcribe_audio_whisper_cpp_backend_returns_transcript(
+    tmp_path, wav, model_file
+):
     # Arrange
     os.environ["SCITEX_AUDIO_WHISPER_CLI"] = _fake_cli(tmp_path, ["一つ目", "二つ目"])
     os.environ["SCITEX_AUDIO_WHISPER_MODEL"] = model_file
     # Act
     tr = transcribe_audio(wav, backend="whisper.cpp", model="tiny")
     # Assert
-    assert [(s.start, s.text) for s in tr.segments] == [(0.0, "一つ目"), (1.0, "二つ目")]
+    assert [(s.start, s.text) for s in tr.segments] == [
+        (0.0, "一つ目"),
+        (1.0, "二つ目"),
+    ]
+
+
+def test_whisper_cli_failure_reports_diagnostics_with_invalid_utf8(
+    tmp_path,
+    wav,
+    model_file,
+):
+    # Arrange
+    cli = _fake_cli(tmp_path, [], stderr=b"model load failed: \xff", returncode=3)
+    # Act
+    result = transcribe(wav, whisper_cli=cli, model_path=model_file)
+    # Assert
+    expected = "whisper-cli failed (exit 3): model load failed:"
+    assert (result["success"], result["error"].startswith(expected)) == (False, True)
 
 
 def _cli_env(tmp_path, model_file, lines):
@@ -163,7 +190,9 @@ def test_cli_on_loop_warn_exits_0(tmp_path, wav, model_file):
     # Arrange
     _cli_env(tmp_path, model_file, ["ご視聴ありがとうございました"] * 20)
     # Act
-    result = CliRunner().invoke(_group(), ["transcribe-audio", wav, "--on-loop", "warn"])
+    result = CliRunner().invoke(
+        _group(), ["transcribe-audio", wav, "--on-loop", "warn"]
+    )
     # Assert
     assert result.exit_code == 0
 

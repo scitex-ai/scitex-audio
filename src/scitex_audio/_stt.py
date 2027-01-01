@@ -20,6 +20,7 @@ Models (discovery order):
 
 from __future__ import annotations
 
+import locale
 import os
 import re
 import shutil
@@ -165,6 +166,14 @@ def resolve_stt_timeout(timeout: Optional[float] = None) -> Optional[float]:
     return None if timeout <= 0 else float(timeout)
 
 
+def _decode_diagnostics(data: bytes) -> str:
+    """Prefer UTF-8, but preserve diagnostics from locale-encoded builds."""
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode(locale.getpreferredencoding(False), errors="replace")
+
+
 def _convert_to_wav(
     input_path: str, output_path: str, timeout: Optional[float] = 30
 ) -> None:
@@ -200,11 +209,12 @@ def _convert_to_wav(
             output_path,
         ],
         capture_output=True,
-        text=True,
         timeout=timeout,
     )
     if result.returncode != 0:
-        raise RuntimeError(f"ffmpeg conversion failed: {result.stderr}")
+        raise RuntimeError(
+            f"ffmpeg conversion failed: {_decode_diagnostics(result.stderr)}"
+        )
 
 
 def _parse_whisper_output(stdout: str) -> list[dict]:
@@ -319,18 +329,18 @@ def transcribe(
         result = subprocess.run(
             cmd,
             capture_output=True,
-            text=True,
             timeout=limit,
         )
 
         if result.returncode != 0:
+            diagnostics = _decode_diagnostics(result.stderr)
             return {
                 "success": False,
-                "error": f"whisper-cli failed (exit {result.returncode}): {result.stderr}",
+                "error": f"whisper-cli failed (exit {result.returncode}): {diagnostics}",
             }
 
         # Parse output
-        segments = _parse_whisper_output(result.stdout)
+        segments = _parse_whisper_output(result.stdout.decode("utf-8"))
         full_text = " ".join(s["text"] for s in segments)
         from ._transcription._quality import assess_quality
 
