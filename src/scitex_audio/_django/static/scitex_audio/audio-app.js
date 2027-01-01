@@ -202,6 +202,8 @@ import {
     const data = await r.json();
     if (request !== opening) return;
     if (!r.ok) {
+      player.pause();
+      panel.hidden = true;
       message.textContent = data.error;
       return;
     }

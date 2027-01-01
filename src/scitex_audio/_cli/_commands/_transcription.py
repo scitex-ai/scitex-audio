@@ -144,13 +144,11 @@ def register(group):
         """
         jobs = _jobs()
         try:
-            if fmt == "md":
-                click.echo(jobs.minutes(job_id, "md").decode("utf-8"), nl=False)
-            elif fmt:
-                click.echo(jobs.result(job_id, fmt), nl=False)
+            if fmt:
+                click.echo(jobs.export(job_id, fmt).decode("utf-8"), nl=False)
             else:
                 click.echo(json.dumps(jobs.status(job_id), ensure_ascii=False, indent=2))
-        except (KeyError, OSError, ValueError) as e:
+        except (KeyError, OSError, ValueError, ImportError) as e:
             _fail(str(e))
 
     @transcription.command("rename-speakers")

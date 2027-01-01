@@ -26,6 +26,7 @@ from .. import __version__, web
 from .._rest import project_jobs
 from .._transcription._jobs import JobNotFound
 from .._transcription._writers import FORMATS
+from ..recording_review import CorrectionUnavailable
 
 _MEDIA = {
     "txt": "text/plain; charset=utf-8",
@@ -140,6 +141,8 @@ def transcription_result(request, job_id: str, fmt: str):
         data = project_jobs(project).export(job_id, fmt)
     except JobNotFound:
         return _problem(404, "transcription not found")
+    except CorrectionUnavailable as err:
+        return _problem(409, str(err))
     except FileNotFoundError:
         return _problem(409, "the transcription has not finished")
     response = HttpResponse(data, content_type=_MEDIA[fmt])

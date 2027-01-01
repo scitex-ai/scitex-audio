@@ -6,6 +6,7 @@ application is responsible for authorizing access to its recordings and jobs.
 
 from .._transcription._corrections import (
     CorrectionConflict,
+    CorrectionUnavailable,
     latest_corrections,
     load_reviewed_transcript,
     save_correction,
@@ -15,6 +16,7 @@ from ._waveform import waveform_peaks
 
 __all__ = [
     "CorrectionConflict",
+    "CorrectionUnavailable",
     "latest_corrections",
     "load_reviewed_transcript",
     "save_correction",

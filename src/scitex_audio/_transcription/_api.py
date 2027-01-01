@@ -57,10 +57,8 @@ def get_transcription(job_id: str, format: Optional[str] = None) -> dict:
     """A job's status; with ``format`` (txt/srt/json/md) also ``result``."""
     jobs = local_jobs()
     st = jobs.status(job_id)
-    if format == "md":
-        st["result"] = jobs.minutes(job_id, "md").decode("utf-8")
-    elif format:
-        st["result"] = jobs.result(job_id, format)
+    if format:
+        st["result"] = jobs.export(job_id, format).decode("utf-8")
     return st
 
 

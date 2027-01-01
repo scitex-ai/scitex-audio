@@ -26,7 +26,11 @@ import uuid
 from pathlib import Path
 from typing import Any, Mapping, Optional, Union
 
-from ._corrections import CORRECTIONS_FILE, load_reviewed_transcript
+from ._corrections import (
+    CorrectionUnavailable,
+    apply_saved_corrections,
+    has_saved_corrections,
+)
 from ._minutes import apply_speaker_names, minutes_bytes
 from ._models import Segment, Transcript
 from ._writers import format_transcript, save_transcript
@@ -211,16 +215,22 @@ class JobOpsMixin:
         return sorted(names)
 
     # ---------------------------------------------------------- minutes
-    def reviewed_transcript(self, job_id: str) -> tuple[Transcript, list[bool]]:
+    def reviewed_transcript(
+        self, job_id: str, *, original: Transcript | None = None
+    ) -> tuple[Transcript, list[bool]]:
         """Reviewed text and per-segment flags, with the original speaker labels."""
         folder = self._job_dir(job_id)
         source = None
-        if (folder / CORRECTIONS_FILE).exists():
+        if original is None:
+            original = self._raw(job_id)
+        if has_saved_corrections(folder):
             try:
                 source = self.source_path(job_id)
-            except (FileNotFoundError, PermissionError):
-                pass
-        return load_reviewed_transcript(folder, source=source)
+            except (OSError, ValueError) as exc:
+                raise CorrectionUnavailable(
+                    "Saved corrections cannot be checked because the recording is unavailable."
+                ) from exc
+        return apply_saved_corrections(folder, original, source=source)
 
     def minutes(
         self, job_id: str, fmt: str = "md", title: Optional[str] = None
@@ -237,7 +247,7 @@ class JobOpsMixin:
         if fmt in ("md", "docx"):
             return self.minutes(job_id, fmt, title=title)
         result_path = self.result_path(job_id, fmt)
-        if (result_path.parent / CORRECTIONS_FILE).exists():
+        if has_saved_corrections(result_path.parent):
             reviewed, checked = self.reviewed_transcript(job_id)
             if any(checked):
                 named = apply_speaker_names(reviewed, self.speaker_names(job_id))

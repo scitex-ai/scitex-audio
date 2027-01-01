@@ -39,6 +39,7 @@ from .._transcription._jobs import JobNotFound
 from .._transcription._minutes import speaker_minutes
 from ..recording_review import (
     CorrectionConflict,
+    CorrectionUnavailable,
     latest_corrections,
     save_correction,
     sentence_key,
@@ -79,9 +80,12 @@ def transcript(request, job_id: str):
         return error
     try:
         raw = jobs.labelled_transcript(job_id)
+        reviewed, checked = jobs.reviewed_transcript(job_id, original=raw)
         names = jobs.speaker_names(job_id)
     except JobNotFound:
         return _problem(404, "transcription not found")
+    except CorrectionUnavailable as err:
+        return _problem(409, str(err))
     except FileNotFoundError:
         return _problem(409, "the transcription has not finished")
     labels = []
@@ -89,13 +93,6 @@ def transcript(request, job_id: str):
         if s.speaker and s.speaker not in labels:
             labels.append(s.speaker)
     mins = speaker_minutes(raw)
-    edits = latest_corrections(jobs.output_dir / job_id)
-    recording_version = None
-    if edits:
-        try:
-            recording_version = file_version(jobs.source_path(job_id))
-        except (JobNotFound, FileNotFoundError, PermissionError):
-            pass
     segments = []
     for index, segment in enumerate(raw.segments):
         row = {
@@ -106,10 +103,8 @@ def transcript(request, job_id: str):
             "p": segment.confidence,
             "low": segment.low_confidence,
         }
-        if recording_version is not None:
-            edit = edits.get(sentence_key(recording_version, index, segment))
-            if edit:
-                row["corrected_text"] = edit["text"]
+        if checked[index]:
+            row["corrected_text"] = reviewed.segments[index].text
         segments.append(row)
     return JsonResponse({
         "id": job_id,
@@ -145,11 +140,14 @@ def correction(request, job_id: str, index: int):
     try:
         transcript = jobs.labelled_transcript(job_id)
         segment = transcript.segments[index]
+        jobs.reviewed_transcript(job_id, original=transcript)
         source = jobs.source_path(job_id)
         job_dir = jobs.output_dir / job_id
         key = sentence_key(file_version(source), index, segment)
     except (JobNotFound, IndexError):
         return _problem(404, "sentence not found")
+    except CorrectionUnavailable as err:
+        return _problem(409, str(err))
     except (FileNotFoundError, PermissionError):
         return _problem(409, "recording or transcript unavailable")
 
@@ -169,7 +167,7 @@ def correction(request, job_id: str, index: int):
                 text=payload.get("text"),
                 editor=editor,
             )
-    except CorrectionConflict as err:
+    except (CorrectionConflict, CorrectionUnavailable) as err:
         return _problem(409, str(err))
     except FileBusy:
         return _problem(503, "Another correction is being saved. Try again.")
@@ -293,6 +291,8 @@ def minutes(request, job_id: str, fmt: str):
         data = jobs.minutes(job_id, fmt)
     except JobNotFound:
         return _problem(404, "transcription not found")
+    except CorrectionUnavailable as err:
+        return _problem(409, str(err))
     except FileNotFoundError:
         return _problem(409, "the transcription has not finished")
     except ImportError as err:

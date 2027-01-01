@@ -8,10 +8,14 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 import soundfile as sf
+
+from scitex_audio import recording_review
+from scitex_audio._transcription._jobs import TranscriptionJobs
 
 
 @pytest.fixture
@@ -79,6 +83,36 @@ def test_show_prints_the_transcript(env):
     out = _cli(e, "transcription", "show", job, "--format", "txt")
     # Assert
     assert out.stdout == "[00:00:00] こんにちは\n[00:00:01] よろしくお願いします\n"
+
+
+def test_export_reports_moved_recording_without_creating_a_file(env):
+    # Arrange
+    versions = pytest.importorskip("scitex_sdk.file_versions")
+    cli_env, rec, tmp = env
+    job_id = _submit(cli_env, rec / "a.wav")[1][0]["id"]
+    jobs = TranscriptionJobs(
+        Path(cli_env["SCITEX_AUDIO_TRANSCRIPTION_DIR"]), input_roots=[rec]
+    )
+    source = jobs.source_path(job_id)
+    segment = jobs.labelled_transcript(job_id).segments[0]
+    sentence = recording_review.sentence_key(versions.file_version(source), 0, segment)
+    recording_review.save_correction(
+        jobs.output_dir / job_id,
+        sentence,
+        expected_revision=0,
+        text="訂正",
+        editor="test",
+    )
+    source.rename(tmp / "moved.wav")
+    output = tmp / "minutes.docx"
+    # Act
+    result = _cli(
+        cli_env, "transcription", "export", job_id, "-f", "docx", "-o", str(output)
+    )
+    # Assert
+    assert (result.returncode, result.stdout, result.stderr.splitlines(), output.exists()) == (
+        1, "", ["Error: Saved corrections cannot be checked because the recording is unavailable."], False
+    )  # fmt: skip
 
 
 def test_export_writes_private_markdown_minutes(env):
