@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.14] - 2027-01-02
+
+### Added
+
+- Provide reusable eligibility checks for recorder handover notices.
+
 ## [0.4.13] - 2027-01-02
 
 ### Added
