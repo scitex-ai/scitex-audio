@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.10] - 2027-01-02
+
+### Added
+
+- Reusable recorder status decisions for device and intake probes, with explicit
+  busy, idle, and unknown results.
+
 ## [0.4.9] - 2027-01-02
 
 ### Added
