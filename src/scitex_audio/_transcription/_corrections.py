@@ -6,6 +6,12 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from scitex_sdk.file_versions import file_version, update_below
+    from scitex_sdk.files_below import read_below
+except ImportError as exc:
+    raise ImportError("Transcript corrections require scitex-audio[server].") from exc
+
 from ._models import Segment
 
 CORRECTIONS_FILE = "corrections.json"
@@ -18,8 +24,6 @@ class CorrectionConflict(ValueError):
 
 def sentence_key(recording_version: str, index: int, segment: Segment) -> str:
     """Identify the exact sentence shown to the editor, including its source."""
-    from scitex_sdk.file_versions import file_version
-
     fields = [recording_version, index, segment.start, segment.end, segment.text]
     return file_version(json.dumps(fields, ensure_ascii=False).encode())
 
@@ -30,8 +34,6 @@ def _history(content: bytes | None) -> list[dict]:
 
 def latest_corrections(job_dir: Path) -> dict[str, dict]:
     """Read the latest edit for each key, leaving every earlier decision intact."""
-    from scitex_sdk.files_below import read_below
-
     try:
         content = read_below(job_dir, CORRECTIONS_FILE)
     except FileNotFoundError:
@@ -48,8 +50,6 @@ def save_correction(
     editor: str,
 ) -> dict:
     """Append one edit under the SDK lock if the editor saw the latest revision."""
-    from scitex_sdk.file_versions import update_below
-
     if (
         not isinstance(text, str)
         or not text.strip()
