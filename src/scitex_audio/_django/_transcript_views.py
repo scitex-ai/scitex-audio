@@ -27,6 +27,14 @@ except ImportError as exc:  # PS-233: [server] extra
         "scitex_audio._django needs Django. Install with: pip install 'scitex-audio[server]'"
     ) from exc
 
+try:
+    from scitex_sdk.file_versions import FileBusy, file_version
+    from scitex_sdk.host import AccessError
+except ImportError as exc:
+    raise ImportError(
+        "Audio App transcript views require scitex-audio[server]."
+    ) from exc
+
 from .._rest import project_jobs
 from .._transcription._corrections import (
     CorrectionConflict,
@@ -83,8 +91,6 @@ def transcript(request, job_id: str):
     edits = latest_corrections(jobs.output_dir / job_id)
     recording_version = None
     if edits:
-        from scitex_sdk.file_versions import file_version
-
         try:
             recording_version = file_version(jobs.source_path(job_id))
         except (JobNotFound, FileNotFoundError, PermissionError):
@@ -129,9 +135,6 @@ def _editor(request) -> str:
 @csrf_protect
 def correction(request, job_id: str, index: int):
     """Open or edit one sentence through the interactive project workspace."""
-    from scitex_sdk.file_versions import FileBusy, file_version
-    from scitex_sdk.host import AccessError
-
     jobs, error = _jobs_or_error(request, write=request.method == "POST")
     if error:
         return error

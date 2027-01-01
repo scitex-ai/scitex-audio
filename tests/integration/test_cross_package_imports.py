@@ -55,6 +55,8 @@ CROSS_PACKAGE_IMPORTS = [
     'scitex_sdk.app.api_plugin',
     'scitex_sdk.app.api_serve',
     'scitex_sdk.app.embed',
+    'scitex_sdk.file_versions',
+    'scitex_sdk.files_below',
     'scitex_sdk.host',
     'scitex_sdk.ui',
     'scitex_sdk.ui.branding',
