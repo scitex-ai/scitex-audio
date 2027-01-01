@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.7] - 2027-01-02
+
+### Fixed
+
+- Read whisper.cpp transcripts as UTF-8 on systems that use a different
+  default encoding, and preserve error messages from whisper.cpp and FFmpeg.
+
 ## [0.4.6] - 2027-01-02
 
 ### Added
