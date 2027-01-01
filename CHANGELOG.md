@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.8] - 2027-01-02
+
+### Added
+
+- Provide reusable recorder unplug checks and notification formatting.
+
+### Fixed
+
+- Show a waveform playback error if the audio source cannot be loaded.
+
 ## [0.4.7] - 2027-01-02
 
 ### Fixed
