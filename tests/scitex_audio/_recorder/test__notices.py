@@ -2,7 +2,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from scitex_audio._recorder._notices import intake_notice_groups, overnight_release_at
+from scitex_audio._recorder._notices import (
+    intake_notice_groups,
+    intake_notice_length_lines,
+    overnight_release_at,
+)
 
 
 @pytest.mark.parametrize(
@@ -55,3 +59,24 @@ def test_intake_groups_hold_night_batch_until_morning(offset, expected_order):
     )
     # Assert
     assert list(groups.items()) == [expected[group] for group in expected_order]
+
+
+@pytest.mark.parametrize(
+    ("batch", "expected"),
+    [
+        ([(1, 0.0)], ["合計 0分0秒"]),
+        ([(1, 29.9), (2, 30.3)], ["合計 1分0秒"]),
+        ([(1, -1.0)], ["長さを計測できなかった録音 1件"]),
+        (
+            [(1, 61.3), (2, -1.0), (3, -1.0)],
+            ["計測済み 1分1秒", "長さを計測できなかった録音 2件"],
+        ),
+    ],
+)
+def test_intake_notice_describes_measured_and_unknown_lengths(batch, expected):
+    # Arrange
+    recordings = iter(batch)
+    # Act
+    actual = intake_notice_length_lines(recordings)
+    # Assert
+    assert actual == expected

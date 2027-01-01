@@ -30,3 +30,23 @@ def intake_notice_groups(
         if release_at is None or release_at.timestamp() <= now:
             groups.setdefault(release_at, []).append((number, duration))
     return groups
+
+
+def intake_notice_length_lines(batch: Iterable[tuple[int, float]]) -> list[str]:
+    """Describe measured playback time and count recordings of unknown length."""
+    measured = []
+    unknown = 0
+    for _, duration in batch:
+        if duration >= 0:
+            measured.append(duration)
+        else:
+            unknown += 1
+
+    lines = []
+    if measured:
+        seconds = round(sum(measured))
+        label = "計測済み" if unknown else "合計"
+        lines.append(f"{label} {seconds // 60}分{seconds % 60}秒")
+    if unknown:
+        lines.append(f"長さを計測できなかった録音 {unknown}件")
+    return lines
