@@ -7,12 +7,16 @@ The transcription Web API is declared in :mod:`scitex_audio._rest`
 
 from importlib.resources import files
 
-ASSETS = frozenset(("waveform-player.js", "pcm-capture.js", "recorder.js"))
+ASSETS = frozenset(
+    ("waveform-player.js", "pcm-capture.js", "recorder.js", "recording-review.js")
+)
 
 
 def browser_asset(name: str) -> bytes:
     """Read one of the supported JavaScript assets by its public filename."""
     if name not in ASSETS:
         raise ValueError("Unknown browser audio asset")
-    return files("scitex_audio").joinpath("web_assets", name).read_bytes()
-
+    root = files("scitex_audio")
+    if name == "recording-review.js":
+        return root.joinpath("_django", "static", "scitex_audio", name).read_bytes()
+    return root.joinpath("web_assets", name).read_bytes()

@@ -21,6 +21,11 @@ urlpatterns = [
          name="transcription-result"),  # fmt: skip
     path("transcriptions/<slug:job_id>/transcript", tv.transcript, name="transcript"),
     path("transcriptions/<slug:job_id>/audio", tv.audio, name="transcription-audio"),
+    path(
+        "transcriptions/<slug:job_id>/waveform",
+        tv.waveform,
+        name="transcription-waveform",
+    ),
     path("transcriptions/<slug:job_id>/speakers", tv.speakers, name="transcription-speakers"),
     path("transcriptions/<slug:job_id>/minutes.<str:fmt>", tv.minutes, name="transcription-minutes"),
     path("transcriptions/<slug:job_id>/resume", tv.resume, name="transcription-resume"),
