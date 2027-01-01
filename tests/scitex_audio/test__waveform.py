@@ -14,7 +14,7 @@ def sample_audio(tmp_path):
         audio.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
         audio.writeframes(struct.pack("<h", 8192) * 4000)
         audio.writeframes(struct.pack("<h", 24576) * 4000)
-    return path
+    yield path
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="waveform needs ffmpeg")
