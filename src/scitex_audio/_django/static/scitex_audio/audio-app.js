@@ -159,6 +159,7 @@ import {
     [
       ["Minutes (Word)", `minutes.docx`],
       ["Minutes (Markdown)", `minutes.md`],
+      ["Minutes (text)", `minutes.txt`],
       ["Transcript (txt)", `result.txt`],
       ["Subtitles (srt)", `result.srt`],
       ["Data (json)", `result.json`],
@@ -201,6 +202,8 @@ import {
     const data = await r.json();
     if (request !== opening) return;
     if (!r.ok) {
+      player.pause();
+      panel.hidden = true;
       message.textContent = data.error;
       return;
     }

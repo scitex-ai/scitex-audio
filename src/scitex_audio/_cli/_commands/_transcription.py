@@ -144,13 +144,11 @@ def register(group):
         """
         jobs = _jobs()
         try:
-            if fmt == "md":
-                click.echo(jobs.minutes(job_id, "md").decode("utf-8"), nl=False)
-            elif fmt:
-                click.echo(jobs.result(job_id, fmt), nl=False)
+            if fmt:
+                click.echo(jobs.export(job_id, fmt).decode("utf-8"), nl=False)
             else:
                 click.echo(json.dumps(jobs.status(job_id), ensure_ascii=False, indent=2))
-        except (KeyError, OSError, ValueError) as e:
+        except (KeyError, OSError, ValueError, ImportError) as e:
             _fail(str(e))
 
     @transcription.command("rename-speakers")
@@ -183,13 +181,26 @@ def register(group):
 
     @transcription.command("export")
     @click.argument("job_id")
-    @click.option("--format", "-f", "fmt", type=click.Choice(["md", "docx", "txt", "srt", "json"]),
-                  default="md", show_default=True)
-    @click.option("--output", "-o", type=click.Path(dir_okay=False), default=None,
-                  help="Output file (default: stdout for text formats).")
+    @click.option(
+        "--format",
+        "-f",
+        "fmt",
+        type=click.Choice(["md", "docx", "txt", "srt", "json"]),
+        default="md",
+        show_default=True,
+    )
+    @click.option(
+        "--output",
+        "-o",
+        type=click.Path(dir_okay=False),
+        default=None,
+        help="Output file (default: stdout for text formats).",
+    )
     @click.option("--title", default=None, help="Minutes title (md/docx).")
     @click.option("--dry-run", is_flag=True, help="Show what would be written.")
-    @click.option("--yes", "-y", is_flag=True, help="Overwrite --output without asking.")
+    @click.option(
+        "--yes", "-y", is_flag=True, help="Overwrite --output without asking."
+    )
     def export(job_id, fmt, output, title, dry_run, yes):
         """
         Export a finished job as minutes (md/docx) or a transcript (txt/srt/json).
@@ -203,12 +214,13 @@ def register(group):
         if output and Path(output).exists() and not yes:
             _fail(f"{output} exists; pass --yes to overwrite", 2)
         if dry_run:
-            click.echo(f"DRY RUN -- would export {job_id} as {fmt} to {output or 'stdout'}")
+            click.echo(
+                f"DRY RUN -- would export {job_id} as {fmt} to {output or 'stdout'}"
+            )
             return
         jobs = _jobs()
         try:
-            data = (jobs.minutes(job_id, fmt, title=title) if fmt in ("md", "docx")
-                    else jobs.result(job_id, fmt).encode("utf-8"))  # fmt: skip
+            data = jobs.export(job_id, fmt, title=title)
         except (KeyError, OSError, ValueError, ImportError) as e:
             _fail(str(e))
         if output is None:

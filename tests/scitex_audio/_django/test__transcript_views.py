@@ -7,6 +7,8 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
 from django.test import Client  # noqa: E402
 
+from scitex_audio._rest import PROJECT_JOBS_DIR
+
 from . import _host  # configures Django first
 
 
@@ -79,6 +81,28 @@ def test_correction_rejects_stale_revision(finished):
     result = client.post(url, **request)
     # Assert
     assert result.status_code == 409
+
+
+@pytest.mark.parametrize(
+    "tail",
+    ["transcript", "minutes.docx", "minutes.md", "minutes.txt", "result.txt"],
+    ids=["screen", "word", "md", "text", "raw"],
+)
+def test_review_reports_moved_audio(finished, tail):
+    # Arrange
+    client, project, job_id = finished
+    url = f"/transcriptions/{job_id}/corrections/0?project={project}"
+    edit = client.get(url).json()
+    client.post(url, data=json.dumps(edit), content_type="application/json")
+    source = _host.PROJECT_ROOT / project / PROJECT_JOBS_DIR / job_id / "input.wav"
+    source.rename(source.with_name("moved.wav"))
+    # Act
+    response = _get(client, project, job_id, tail)
+    # Assert
+    assert (response.status_code, response.json()["error"]) == (
+        409,
+        "Saved corrections cannot be checked because the recording is unavailable.",
+    )
 
 
 def test_audio_without_range_is_the_whole_file(finished):
