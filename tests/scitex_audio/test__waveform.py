@@ -4,7 +4,7 @@ import wave
 
 import pytest
 
-from scitex_audio import waveform_peaks
+from scitex_audio.recording_review import waveform_peaks
 
 
 @pytest.fixture

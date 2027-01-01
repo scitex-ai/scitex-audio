@@ -35,15 +35,15 @@ except ImportError as exc:
     ) from exc
 
 from .._rest import project_jobs
-from .._transcription._corrections import (
+from .._transcription._jobs import JobNotFound
+from .._transcription._minutes import speaker_minutes
+from ..recording_review import (
     CorrectionConflict,
     latest_corrections,
     save_correction,
     sentence_key,
+    waveform_peaks,
 )
-from .._transcription._jobs import JobNotFound
-from .._transcription._minutes import speaker_minutes
-from .._waveform import waveform_peaks
 from .views import _problem, _project
 
 __all__ = [

@@ -11,9 +11,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Expose `waveform_peaks` for local audio and share it with the recording screen.
-- Expose `sentence_key`, `latest_corrections`, `save_correction`, and
-  `CorrectionConflict` for applications that store their own transcripts.
+- Add `scitex_audio.recording_review` for applications that store their own
+  recordings and transcripts. It provides local `waveform_peaks` and the
+  `sentence_key`, `latest_corrections`, `save_correction`, and
+  `CorrectionConflict` APIs shared with the recording screen.
 
 ## [0.4.5] - 2027-01-02
 
