@@ -1,9 +1,10 @@
 """Build local recording review interfaces with waveforms and human edits.
 
-Transcription corrections require the ``server`` extra. The calling
+Transcription corrections and subject notes require the ``server`` extra. The calling
 application is responsible for authorizing access to its recordings and jobs.
 """
 
+from .._recorder._subject_notes import append_approved_subject_note
 from .._transcription._corrections import (
     CorrectionConflict,
     latest_corrections,
@@ -14,6 +15,7 @@ from ._waveform import waveform_peaks
 
 __all__ = [
     "CorrectionConflict",
+    "append_approved_subject_note",
     "latest_corrections",
     "save_correction",
     "sentence_key",
