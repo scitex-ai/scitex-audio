@@ -95,16 +95,30 @@ scitex-audio gui status --json
 scitex-audio gui stop -y
 ```
 
-Every subfolder of the working directory is a project, so `~/meetings/seri/rec.mp3`
-belongs to project `seri`. The same page is served at `/`, and the same
+Every subfolder of the working directory is a project, so `~/meetings/weekly/rec.mp3`
+belongs to project `weekly`. The same page is served at `/`, and the same
 operations at `/api/v1/audio/`, for the local user.
 
+A write call needs the `csrftoken` cookie of the page, sent back as `X-CSRFToken`,
+and an `Idempotency-Key`, any text that is new for each new request:
+
+```bash
+URL=http://127.0.0.1:31302; JAR=$(mktemp)
+curl -s -o /dev/null -c "$JAR" "$URL/?project=weekly"
+TOKEN=$(awk '$6 == "csrftoken" {print $7}' "$JAR")
+curl -X POST -b "$JAR" -H "X-CSRFToken: $TOKEN" -H "Idempotency-Key: weekly-rec-1" \
+  -d project=weekly -d audio=rec.mp3 $URL/api/v1/audio/transcriptions/submit
+```
+
+- **Repeated requests:** a request with the same `Idempotency-Key` gets the first answer
+  again and starts nothing, for a day and across restarts. The answers are kept in
+  `<working dir>/.scitex/audio/runtime/idempotency/`.
 - **Port:** fixed at 31302 and never moved to a free port. 31293 is the relay.
 - **Bind address:** binds to 127.0.0.1. The server performs no authentication of its own.
 
 ## Jobs
 
-- **Storage:** jobs are kept in `<project>/.scitex/audio/transcriptions/<id>/`: `status.json`, the uploaded input, and `transcript.{txt,srt,json}`. Every file has mode 0600. Job ids are validated, and upload filenames are never used as paths.
+- **Storage:** jobs are kept in `<project>/.scitex/audio/runtime/transcriptions/<id>/`: `status.json`, the uploaded input, and `transcript.{txt,srt,json}`. Every file has mode 0600. Job ids are validated, and upload filenames are never used as paths.
 - **Queue:** one worker serves every project, so heavy jobs run one at a time.
 - **Host defaults:** set them at startup, e.g. `scitex_audio._rest.configure_jobs({"device": "cuda"})`.
 - **Without a host:** `scitex_audio.TranscriptionJobs(output_dir)` offers the same submit, status and result methods.

@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 # Timestamp: "2025-12-11 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/audio/engines/__init__.py
+# File: src/scitex/audio/engines/__init__.py
 # ----------------------------------------
 
 """
 TTS Engine Backends
 
 Fallback order: elevenlabs -> luxtts -> gtts -> pyttsx3
+(kokoro speaks only when it is asked for by name)
 
 Engines:
     - SystemTTS (pyttsx3): Offline, free, uses system TTS
     - GoogleTTS (gtts): Free, requires internet
     - ElevenLabsTTS: Paid, high quality
+    - KokoroTTS: Japanese, offline, refuses to speak while a reading is in doubt
 """
 
 # Import engines (fail gracefully if dependencies missing)
@@ -46,12 +48,20 @@ LuxTTS = try_import_optional(
     pkg="scitex-audio",
     package=__name__,
 )
+KokoroTTS = try_import_optional(
+    "._kokoro_engine",
+    attr="KokoroTTS",
+    extra="all",
+    pkg="scitex-audio",
+    package=__name__,
+)
 
 __all__ = [
     "SystemTTS",
     "GoogleTTS",
     "ElevenLabsTTS",
     "LuxTTS",
+    "KokoroTTS",
 ]
 
 # EOF

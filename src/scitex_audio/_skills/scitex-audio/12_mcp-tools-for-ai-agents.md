@@ -36,7 +36,8 @@ Convert text to speech with smart routing and backend selection.
 ```python
 # Parameters (from speak_handler in _mcp/handlers.py):
 text: str                    # text to speak
-backend: str | None = None   # 'elevenlabs', 'luxtts', 'gtts', 'pyttsx3'
+backend: str | None = None   # 'elevenlabs', 'luxtts', 'gtts', 'pyttsx3'; 'kokoro' for Japanese
+readings: dict | None = None  # kokoro only: {"数": "カズ"}
 voice: str | None = None     # voice name, ID, or language code
 rate: int = 150              # words per minute (pyttsx3 only)
 speed: float = 1.5           # speed multiplier (gtts)

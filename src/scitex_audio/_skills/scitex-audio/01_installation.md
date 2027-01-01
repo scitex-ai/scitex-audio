@@ -17,12 +17,23 @@ The base package provides the core interfaces. Install the optional TTS
 backends you use, for example `pip install 'scitex-audio[gtts,pyttsx3]'`.
 Speech-to-text also needs the external binary and model described below.
 
+## Size
+
+| Install | On disk (Linux, Python 3.12) | Note |
+|---|---|---|
+| `scitex-audio` alone | 1.4 GB | the small install |
+| `scitex-audio[all]` | 8.2 GB | 4.5 GB of it are GPU libraries of PyTorch |
+
+The sizes are sums over installed packages, measured in December 2026; other versions and
+systems differ. Models are not included.
+
 ## Optional backends
 
 | Backend       | Install                                          | Notes                       |
 |---------------|--------------------------------------------------|-----------------------------|
 | ElevenLabs    | `pip install scitex-audio[elevenlabs]` + `ELEVENLABS_API_KEY` | Premium cloud TTS |
 | LuxTTS        | `pip install scitex-audio[luxtts]`               | Local high-quality TTS      |
+| Kokoro        | `pip install 'scitex-audio[all]'` + `SCITEX_AUDIO_KOKORO_MODEL_DIR` | Japanese, offline, checked readings (Python 3.12 and below); about 600 MB |
 | whisper.cpp   | install `whisper-cli` binary + a model           | Local STT (auto-detected)   |
 
 ## Local speech-to-text setup (whisper.cpp)
@@ -77,8 +88,8 @@ distro lacks them. On WSL, run a relay on the Windows host (see
 ## Verify
 
 ```bash
-scitex-audio backends                       # list available TTS backends
-scitex-audio check                          # diagnose audio output
+scitex-audio list-backends                       # list available TTS backends
+scitex-audio validate-backends                   # diagnose audio output
 scitex-audio speak-text "hello world"
 python -c "import scitex_audio; print(scitex_audio.__version__)"
 ```

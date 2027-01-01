@@ -35,6 +35,14 @@ LuxTTS
    :undoc-members:
    :show-inheritance:
 
+Kokoro
+------
+
+.. automodule:: scitex_audio._engines._kokoro_engine
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 System TTS (pyttsx3)
 --------------------
 

@@ -203,3 +203,62 @@ def test_progress_is_monotonic_and_ends_at_one():
     diarize(AUDIO, num_speakers=3, segments=SEGMENTS, engine=ToneEngine(), progress=seen.append)
     # Assert
     assert (seen == sorted(seen), seen[-1]) == (True, 1.0)
+
+
+def test_known_count_joins_an_odd_noise_and_keeps_both_people_apart():
+    # Arrange: two people and a 1 s noise; the engine finds three voices
+    audio = make_audio([(0, 8, 0), (8, 9, 2), (9, 17, 1), (17, 25, 0)])
+    segs = [Segment(0, 8, "a"), Segment(9, 17, "b"), Segment(17, 25, "c")]
+    # Act
+    d = diarize(audio, num_speakers=2, segments=segs, engine=ToneEngine())
+    # Assert
+    assert (len(d.speakers), [t.speaker for t in d.labels]) == (2, ["人A", "人B", "人A"])
+
+
+class CountingEngine(ToneEngine):
+    """Records the speaker count that each pass was asked for."""
+
+    def __init__(self):
+        super().__init__()
+        self.asked = []
+
+    def diarize(self, samples, num_speakers=None):
+        self.asked.append(num_speakers)
+        return super().diarize(samples, num_speakers)
+
+
+def test_engine_counts_freely_when_it_finds_enough_voices():
+    # Arrange
+    engine = CountingEngine()
+    # Act
+    diarize(AUDIO, num_speakers=2, engine=engine)
+    # Assert
+    assert engine.asked == [None]
+
+
+def test_engine_is_asked_for_the_count_when_it_finds_too_few_voices():
+    # Arrange: one voice only, two speakers requested
+    engine = CountingEngine()
+    # Act
+    diarize(make_audio([(0, 6, 0)]), num_speakers=2, engine=engine)
+    # Assert
+    assert engine.asked == [None, 2]
+
+
+def test_lopsided_result_is_reported():
+    # Arrange: the second speaker has 1 s of 41 s
+    audio = make_audio([(0, 20, 0), (20, 21, 1), (21, 41, 0)])
+    # Act
+    d = diarize(audio, num_speakers=2, engine=ToneEngine())
+    # Assert
+    assert [i.split(" has only ")[0] for i in d.summary["issues"]] == ["人B"]
+
+
+def test_balanced_result_reports_no_issue(result):
+    # Arrange
+    # Act
+    # Assert
+    assert "issues" not in result.summary
+
+
+# EOF

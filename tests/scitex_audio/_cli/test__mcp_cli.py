@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Tests for scitex_audio._cli._mcp_cli (MCP subcommand group)."""
 
+import json
+
 import pytest
 from click.testing import CliRunner
 
 from scitex_audio._cli._main import audio
-from scitex_audio._cli._mcp_cli import mcp
+from scitex_audio._cli._mcp_cli import mcp, registered_tools
 
 
 @pytest.fixture
@@ -274,6 +276,17 @@ class TestMcpListTools:
         # Assert
         assert "tools" in result.output or "speak" in result.output
 
+    def test_the_list_is_what_the_server_offers(self, runner):
+        # Arrange
+        from scitex_audio._cli._mcp_cli import registered_tools
+
+        served = [tool["name"] for tool in registered_tools()]
+        # Act
+        result = runner.invoke(mcp, ["list-tools", "--json"])
+        # Assert
+        listed = [tool["name"] for tool in json.loads(result.output)["tools"]]
+        assert listed == served and "audio_transcribe" in served and len(served) > 11
+
 
 
 class TestInstall:
@@ -403,6 +416,31 @@ class TestMcpThroughRootGroup:
         result = runner.invoke(audio, ["mcp", "doctor"])
         # Assert
         assert result.exit_code == 0
+
+
+class TestRegisteredTools:
+    """list-tools reads the live FastMCP registry, so it cannot drift."""
+
+    def test_registry_includes_transcription_submit(self):
+        # Arrange
+        # Act
+        names = [t["name"] for t in registered_tools()]
+        # Assert
+        assert "audio_submit_transcription" in names
+
+    def test_registry_includes_skills_list(self):
+        # Arrange
+        # Act
+        names = [t["name"] for t in registered_tools()]
+        # Assert
+        assert "audio_skills_list" in names
+
+    def test_registry_descriptions_are_single_line(self):
+        # Arrange
+        # Act
+        multiline = [t for t in registered_tools() if "\n" in t["description"]]
+        # Assert
+        assert multiline == []
 
 
 # EOF

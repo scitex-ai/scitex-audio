@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: /home/ywatanabe/proj/scitex-audio/tests/examples/test_03_generate_audio_file.py
+# File: tests/examples/test_03_generate_audio_file.py
 
 """Smoke test for examples/03_generate_audio_file.py.
 

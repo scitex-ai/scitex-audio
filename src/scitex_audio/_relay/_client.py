@@ -25,7 +25,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional
 
-from ._branding import DEFAULT_PORT, get_relay_url
+from .._branding import DEFAULT_PORT, get_relay_url
 
 
 class RelayClient:

@@ -41,6 +41,9 @@ SCITEX_LOCAL_PROJECT_ROOT = str(
 SCITEX_PROJECT_PROVIDER = "scitex_sdk.local.LocalProjectProvider"
 SCITEX_PROJECT_STORAGE = "scitex_sdk.local.LocalProjectStorage"
 SCITEX_API_CALLER = "scitex_audio._django._api_host.local_caller"
+SCITEX_API_IDEMPOTENCY_STORE = (
+    "scitex_audio._django._idempotency.LocalIdempotencyStore"
+)
 SCITEX_API_RATE_LIMITER = None
 SCITEX_API_METER = None
 
@@ -56,6 +59,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "scitex_audio._django._idempotency.one_write_at_a_time",
 ]
 SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 ROOT_URLCONF = "scitex_audio._django._standalone_urls"

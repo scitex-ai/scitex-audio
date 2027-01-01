@@ -26,10 +26,12 @@ import time
 from typing import Any, Callable, Optional, Sequence
 
 import numpy as np
+import scitex_logging as slogging
 
 from ._audio import SAMPLE_RATE, AudioInput, load_audio
 from ._models import Segment, Transcript
 from ._quality import assess_quality, check_quality
+from ._quiet_runtime import no_usage_events
 
 __all__ = [
     "transcribe_audio",
@@ -52,6 +54,8 @@ FASTER_WHISPER_OPTIONS: dict[str, Any] = {
     "vad_parameters": {"min_silence_duration_ms": 500},
 }
 
+logger = slogging.getLogger(__name__)
+
 _MODEL_CACHE: dict[tuple, Any] = {}
 
 
@@ -67,9 +71,42 @@ def resolve_device(device: str = "auto") -> str:
         return "cpu"
 
 
-def _load_faster_whisper(model: str, device: str, compute_type: str) -> Any:
+def _open_model(
+    whisper_model: Any,
+    model: str,
+    device: str,
+    compute_type: str,
+    *,
+    local_files_only: bool = False,
+) -> Any:
+    """The model from this machine; the model host is asked only when it is not here.
+
+    faster-whisper asks the host on every start, also for a model it has. No
+    audio goes there, but who works with confidential recordings needs no
+    connection at all once the model is stored.
+    """
+    try:
+        return whisper_model(
+            model, device=device, compute_type=compute_type, local_files_only=True
+        )
+    except (FileNotFoundError, ValueError) as error:
+        if local_files_only:
+            if not isinstance(error, FileNotFoundError):
+                raise
+            raise FileNotFoundError(
+                f"Speech recognition model {model!r} is unavailable locally. "
+                "Pre-place the model or pass its local folder with the model argument."
+            ) from error
+        logger.warning("Model %s is not on this machine: downloading it once", model)
+        return whisper_model(model, device=device, compute_type=compute_type)
+
+
+def _load_faster_whisper(
+    model: str, device: str, compute_type: str, *, local_files_only: bool = False
+) -> Any:
     key = (model, device, compute_type)
     if key not in _MODEL_CACHE:
+        no_usage_events()
         try:
             from faster_whisper import WhisperModel
         except ImportError as e:
@@ -77,7 +114,9 @@ def _load_faster_whisper(model: str, device: str, compute_type: str) -> Any:
                 "faster-whisper is not installed. "
                 "Install with: pip install 'scitex-audio[stt]'"
             ) from e
-        _MODEL_CACHE[key] = WhisperModel(model, device=device, compute_type=compute_type)
+        _MODEL_CACHE[key] = _open_model(
+            WhisperModel, model, device, compute_type, local_files_only=local_files_only
+        )
     return _MODEL_CACHE[key]
 
 
@@ -95,7 +134,7 @@ def _run_faster_whisper(
     if not vad:
         opts.pop("vad_parameters", None)
     duration = samples.size / SAMPLE_RATE
-    clip = samples[int(offset * SAMPLE_RATE):] if offset > 0 else samples
+    clip = samples[int(offset * SAMPLE_RATE) :] if offset > 0 else samples
     seg_iter, info = model.transcribe(clip, language=language, vad_filter=vad, **opts)
     segments = []
     for s in seg_iter:  # faster-whisper decodes lazily, segment by segment
@@ -155,6 +194,7 @@ def transcribe_audio(
     progress: Optional[Callable[[float], None]] = None,
     on_segment: Optional[Callable[[Segment], None]] = None,
     resume_segments: Optional[Sequence[Segment]] = None,
+    local_files_only: bool = False,
 ) -> Transcript:
     """Transcribe speech locally and score the result for hallucination loops.
 
@@ -197,6 +237,8 @@ def transcribe_audio(
         the end of the last one, and they are kept at the front of the
         result (faster-whisper only). Pass ``language`` too, so the
         resumed part uses the same language.
+    local_files_only : bool
+        Require a local or cached faster-whisper model and skip downloads.
 
     Returns
     -------
@@ -213,7 +255,9 @@ def transcribe_audio(
         duration = samples.size / SAMPLE_RATE
         if isinstance(model, str):
             dev = resolve_device(device)
-            model_obj = _load_faster_whisper(model, dev, compute_type)
+            model_obj = _load_faster_whisper(
+                model, dev, compute_type, local_files_only=local_files_only
+            )
             meta.update(model=model, device=dev, compute_type=compute_type)
         else:
             model_obj = model
@@ -245,7 +289,9 @@ def transcribe_audio(
         segments=segments,
         language=lang,
         duration=round(duration, 3),
-        quality=assess_quality([s.text for s in segments], duration, quality_thresholds),
+        quality=assess_quality(
+            [s.text for s in segments], duration, quality_thresholds
+        ),
         meta=meta,
     )
     check_quality(tr, on_loop=on_loop)
@@ -259,9 +305,13 @@ def segments_from(items: Sequence[Any]) -> list[Segment]:
         if isinstance(it, Segment):
             out.append(it)
         elif isinstance(it, dict):
-            out.append(Segment(float(it["start"]), float(it["end"]), it.get("text", "")))
+            out.append(
+                Segment(float(it["start"]), float(it["end"]), it.get("text", ""))
+            )
         else:
-            out.append(Segment(float(it[0]), float(it[1]), it[2] if len(it) > 2 else ""))
+            out.append(
+                Segment(float(it[0]), float(it[1]), it[2] if len(it) > 2 else "")
+            )
     return out
 
 

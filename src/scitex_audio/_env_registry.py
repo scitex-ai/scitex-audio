@@ -71,6 +71,11 @@ ENV_REGISTRY: List[EnvVar] = [
         "backend",
         sensitive=True,
     ),
+    EnvVar(
+        "SCITEX_AUDIO_KOKORO_MODEL_DIR",
+        "Folder with kokoro-v1.0.onnx and voices-v1.0.bin (never downloaded)",
+        "backend",
+    ),
     # Speech-to-text: both values are filesystem paths, not model names.
     EnvVar(
         "SCITEX_AUDIO_WHISPER_CLI",

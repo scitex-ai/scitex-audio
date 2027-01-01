@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2025-12-27 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/audio/_cross_process_lock.py
+# File: src/scitex/audio/_cross_process_lock.py
 # ----------------------------------------
 
 """

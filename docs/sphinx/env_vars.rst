@@ -49,6 +49,9 @@ Backend Configuration
    * - ``ELEVENLABS_API_KEY``
      - *(none)*
      - Alternative ElevenLabs API key variable
+   * - ``SCITEX_AUDIO_KOKORO_MODEL_DIR``
+     - *(none)*
+     - Folder with ``kokoro-v1.0.onnx`` and ``voices-v1.0.bin`` (never downloaded)
 
 General
 -------

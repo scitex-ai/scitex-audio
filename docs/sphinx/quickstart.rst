@@ -18,7 +18,9 @@ Install with specific backends:
    pip install scitex-audio[pyttsx3]      # System TTS (+ apt install espeak-ng)
    pip install scitex-audio[elevenlabs]   # ElevenLabs (paid, high quality)
    pip install scitex-audio[luxtts]       # LuxTTS (offline, voice cloning)
-   pip install scitex-audio[all]          # Everything
+   pip install scitex-audio[all]          # Everything, with Kokoro (Japanese, offline); about 8.2 GB on Linux
+
+The small install is ``scitex-audio`` alone (about 1.4 GB), see :doc:`backends`.
 
 Python API
 ----------
@@ -57,13 +59,13 @@ CLI
 .. code-block:: bash
 
    # Basic speech
-   scitex-audio speak "Hello world"
-   scitex-audio speak "Bonjour" --backend gtts --voice fr
+   scitex-audio speak-text "Hello world"
+   scitex-audio speak-text "Bonjour" --backend gtts --voice fr
 
    # Backend management
-   scitex-audio backends              # List available backends
-   scitex-audio check                 # Audio status (WSL detection)
-   scitex-audio stop                  # Stop current playback
+   scitex-audio list-backends         # List available backends
+   scitex-audio validate-backends     # Audio status (WSL detection)
+   scitex-audio stop-playback         # Stop current playback
 
    # Relay server (for remote audio)
    scitex-audio relay --port 31293

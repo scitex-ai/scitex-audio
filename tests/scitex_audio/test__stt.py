@@ -137,3 +137,61 @@ def test_native_auto_mode_transcribes_upstream_jfk_sample(native_auto_result):
     transcript = result["text"].lower()
     # Assert
     assert all(fragment in transcript for fragment in expected)
+
+
+def test_max_context_defaults_to_zero_to_prevent_repetition_loops():
+    # Arrange
+    from scitex_audio._stt import _resolve_max_context
+
+    os.environ.pop("SCITEX_AUDIO_STT_MAX_CONTEXT", None)
+    # Act
+    value = _resolve_max_context(None)
+    # Assert
+    assert value == 0
+
+
+def test_max_context_environment_override_is_honored():
+    # Arrange
+    from scitex_audio._stt import _resolve_max_context
+
+    previous = os.environ.get("SCITEX_AUDIO_STT_MAX_CONTEXT")
+    os.environ["SCITEX_AUDIO_STT_MAX_CONTEXT"] = "-1"
+    try:
+        # Act
+        value = _resolve_max_context(None)
+    finally:
+        if previous is None:
+            os.environ.pop("SCITEX_AUDIO_STT_MAX_CONTEXT", None)
+        else:
+            os.environ["SCITEX_AUDIO_STT_MAX_CONTEXT"] = previous
+    # Assert
+    assert value == -1
+
+
+def test_explicit_max_context_wins_over_environment():
+    # Arrange
+    from scitex_audio._stt import _resolve_max_context
+
+    previous = os.environ.get("SCITEX_AUDIO_STT_MAX_CONTEXT")
+    os.environ["SCITEX_AUDIO_STT_MAX_CONTEXT"] = "-1"
+    try:
+        # Act
+        value = _resolve_max_context(64)
+    finally:
+        if previous is None:
+            os.environ.pop("SCITEX_AUDIO_STT_MAX_CONTEXT", None)
+        else:
+            os.environ["SCITEX_AUDIO_STT_MAX_CONTEXT"] = previous
+    # Assert
+    assert value == 64
+
+
+def test_xdg_cache_model_directory_is_searched():
+    # Arrange
+    from scitex_audio._stt import _MODEL_DIRS
+
+    expected = Path.home() / ".cache" / "whisper.cpp" / "models"
+    # Act
+    searched = list(_MODEL_DIRS)
+    # Assert
+    assert expected in searched

@@ -70,3 +70,39 @@ def test_announce_context_reports_directory_name_in_result():
     )
     # Assert
     assert result["directory_name"] == expected
+
+
+def _in_a_fresh_interpreter(code: str) -> str:
+    import subprocess
+    import sys
+
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    return done.stdout.strip() or done.stderr[-400:]
+
+
+def test_importing_the_package_does_not_load_numpy():
+    # Arrange
+    code = "import sys, scitex_audio; print('numpy' in sys.modules)"
+    # Act
+    shown = _in_a_fresh_interpreter(code)
+    # Assert
+    assert shown == "False"
+
+
+def test_every_public_name_is_there_when_asked_for():
+    # Arrange
+    code = "import scitex_audio as a; print([n for n in a.__all__ if getattr(a, n, None) is None])"
+    # Act
+    shown = _in_a_fresh_interpreter(code)
+    # Assert
+    assert shown == "[]"
+
+
+def test_a_name_that_does_not_exist_is_refused_as_before():
+    # Arrange
+    code = "import scitex_audio as a; print(hasattr(a, 'no_such_name'))"
+    # Act
+    shown = _in_a_fresh_interpreter(code)
+    # Assert
+    assert shown == "False"
+

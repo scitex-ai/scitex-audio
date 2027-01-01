@@ -51,6 +51,15 @@ def _log_path():
     return _state_path().with_name("gui.log")
 
 
+def _warn_if_open(host: str) -> None:
+    """The standalone app has no login: whoever reaches it reads the recordings."""
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        click.secho(
+            f"WARNING: --host {host} opens the Audio App to other computers, and it has no login. "
+            "Everyone who reaches it can read and delete the recordings and transcripts.",
+            fg="yellow", err=True)  # fmt: skip
+
+
 def _run_server(port: int, host: str, hot_reload: bool, desktop: bool, working_dir) -> None:
     from ..._django._server import run
 
@@ -102,6 +111,7 @@ def register(group):
         """
         from functools import partial
 
+        _warn_if_open(host)
         code = _embed().serve_gui(
             package=PACKAGE,
             project_dir=working_dir or os.getcwd(),
@@ -131,6 +141,7 @@ def register(group):
         import webbrowser
 
         embed = _embed()
+        _warn_if_open(host)
         current = embed.gui_status(PACKAGE, state_path=_state_path())
         if not current.get("running"):
             holder = embed.gui_port_holder(port, PACKAGE)

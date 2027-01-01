@@ -15,14 +15,15 @@ Entry point: `scitex-audio`
 scitex-audio speak TEXT [OPTIONS]
 
 Options:
-  -b, --backend [pyttsx3|gtts|luxtts|elevenlabs]
+  -b, --backend [pyttsx3|gtts|luxtts|elevenlabs|kokoro]
                           TTS backend (auto-selects with fallback if not set)
   -v, --voice TEXT        Voice name, ID, or language code
   -o, --output PATH       Save audio to file
   --no-play               Don't play audio (only save)
   -r, --rate INTEGER      Speech rate in WPM (pyttsx3 only, default: 150)
   -s, --speed FLOAT       Speed multiplier (gtts only, e.g., 1.5)
-  --no-fallback           Disable backend fallback on error
+  --no-fallback           Disable backend fallback on error (kokoro never falls back)
+  --reading WORD=KATAKANA How a Japanese word is read (kokoro only, repeatable)
   --json                  Output as structured JSON
 
 Examples:
@@ -32,6 +33,7 @@ Examples:
   scitex-audio speak "Fast speech" --backend pyttsx3 --rate 200
   scitex-audio speak "Slow speech" --backend gtts --speed 0.8
   scitex-audio speak "Hello" --json
+  scitex-audio speak-text "これは B 案です" -b kokoro --reading B=ビー -o speech.wav --no-play
 ```
 
 ## backends — list available TTS backends
@@ -46,10 +48,10 @@ Examples:
 
 Output shows fallback order with available/not-installed status.
 
-## check — check audio status (especially for WSL)
+## validate-backends — validate audio output (especially for WSL)
 
 ```bash
-scitex-audio check [--json]
+scitex-audio validate-backends [--json]
 
 Checks:
   - WSL detection
@@ -58,8 +60,8 @@ Checks:
   - Windows fallback availability
 
 Examples:
-  scitex-audio check
-  scitex-audio check --json
+  scitex-audio validate-backends
+  scitex-audio validate-backends --json
 ```
 
 ## stop — stop currently playing speech
@@ -126,11 +128,11 @@ scitex-audio mcp list-tools -v   # with signatures
 scitex-audio mcp installation    # show Claude Code config JSON
 ```
 
-## skills — browse skill pages
+## dev skills — browse skill pages
 
 ```bash
-scitex-audio skills list          # list available skill pages
-scitex-audio skills get SKILL     # get specific skill page content
+scitex-audio dev skills list          # list available skill pages
+scitex-audio dev skills get SKILL     # get specific skill page content
 ```
 
 ## list-python-apis — list Python API

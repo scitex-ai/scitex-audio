@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2025-12-11 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/audio/engines/base.py
+# File: src/scitex/audio/engines/base.py
 # ----------------------------------------
 
 """
@@ -28,6 +28,7 @@ class TTSBackend:
     GTTS = "gtts"
     PYTTSX3 = "pyttsx3"
     LUXTTS = "luxtts"
+    KOKORO = "kokoro"
     EDGE = "edge"  # Future: edge-tts
 
     @classmethod
