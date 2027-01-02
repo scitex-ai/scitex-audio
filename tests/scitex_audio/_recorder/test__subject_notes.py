@@ -60,19 +60,6 @@ def test_retries_do_not_duplicate_approved_text(private_notes):
     assert (added, output.count("二行目")) == (False, 1)
 
 
-def test_conflicting_note_cannot_overwrite_existing_text(private_notes):
-    # Arrange
-    _append(private_notes, "alpha", "123")
-
-    # Act
-    def append_conflicting_note():
-        _append(private_notes, "alpha", "123", summary="違う要約")
-
-    # Assert
-    with pytest.raises(ValueError, match="different note"):
-        append_conflicting_note()
-
-
 def test_concurrent_retries_keep_one_entry_per_recording(private_notes):
     # Arrange
     numbers = ["123", "456", "123"]
@@ -149,6 +136,31 @@ def test_partial_approval_archives_only_selected_routes(private_notes, review_pl
         1,
         ["alpha.txt"],
     )
+
+
+def test_retry_restores_missing_passage_at_same_recording_time(
+    private_notes, review_plan
+):
+    # Arrange
+    row = review_plan[0]
+    first = row["subject_notes"]["first"][0]
+    second = {**first, "excerpt": "同じ時刻の別の引用"}
+    row["subject_notes"]["first"].append(second)
+    row["routes"]["first"] += "\n" + second["excerpt"]
+    selected = [("123", "first", row["routes"]["first"])]
+    destinations = {"alpha": private_notes}
+    _append(private_notes, "alpha", "123", first["summary"], first["excerpt"])
+    # Act
+    added = archive_selected_subject_notes(review_plan, selected, destinations)
+    retried = archive_selected_subject_notes(review_plan, selected, destinations)
+    # Assert
+    output = (private_notes / "alpha.txt").read_text(encoding="utf-8")
+    assert (
+        added,
+        retried,
+        output.count(first["excerpt"]),
+        output.count(second["excerpt"]),
+    ) == (1, 0, 1, 1)
 
 
 def test_approval_cannot_archive_unshared_text(private_notes, review_plan):

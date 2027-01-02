@@ -27,6 +27,8 @@ def append_approved_subject_note(
     The caller supplies only screened text approved for handover and chooses
     an existing private directory for this subject. Use a stable subject ID
     without personal or customer information.
+    Distinct passages can share a recording time. Repeating the same entry
+    is safe, including after a partial write of several approved passages.
     """
     from scitex_sdk.file_versions import update_below
 
@@ -73,13 +75,8 @@ def append_approved_subject_note(
                 "The private subject file disappeared before writing."
             )
         existing = old.decode("utf-8")
-        for block in existing.split("\n\n"):
-            if block.split("\n", 1)[0] == header:
-                if block == entry:
-                    raise _AlreadyRecorded
-                raise ValueError(
-                    "A different note already exists for this recording time."
-                )
+        if entry in existing.split("\n\n"):
+            raise _AlreadyRecorded
         return (existing + entry + "\n\n").encode("utf-8")
 
     try:
