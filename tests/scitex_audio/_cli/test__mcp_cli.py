@@ -284,7 +284,13 @@ class TestMcpListTools:
         # Act
         result = runner.invoke(mcp, ["list-tools", "--json"])
         # Assert
-        listed = [tool["name"] for tool in json.loads(result.output)["tools"]]
+        payload = json.loads(result.output)
+        tools = (
+            payload["tools"]
+            if "tools" in payload
+            else payload["modules"]["audio"]["tools"]
+        )
+        listed = [tool["name"] for tool in tools]
         assert listed == served and "audio_transcribe" in served and len(served) > 11
 
 
