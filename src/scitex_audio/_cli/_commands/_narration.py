@@ -45,6 +45,10 @@ def register(group):
         a local Open JTalk dictionary. The model is loaded from disk.
         Exit 1 means a sentence failed the comparison. Exit 2 means the check
         could not run. The report includes differences above the threshold.
+
+        \b
+        Example:
+          $ scitex-audio check-narration narration.json --model ./whisper-tiny --strict
         """
         from scitex_audio import check_narration
 

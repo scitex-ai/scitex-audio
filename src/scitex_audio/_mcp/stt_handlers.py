@@ -25,6 +25,21 @@ def register_stt_tools(mcp) -> None:
     """
 
     @mcp.tool()
+    def audio_compare_narration(
+        text: str,
+        heard: str,
+        language: str,
+        reading: Optional[str] = None,
+        readings: Optional[dict[str, str]] = None,
+    ) -> dict:
+        """Compare intended and heard narration as Japanese or English readings."""
+        from .. import compare_narration
+
+        return compare_narration(
+            text, heard, language=language, reading=reading, readings=readings
+        )
+
+    @mcp.tool()
     def audio_transcribe(
         audio_path: str,
         language: Optional[str] = "ja",

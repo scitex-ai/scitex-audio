@@ -23,13 +23,23 @@ _HIRAGANA_TO_KATAKANA = {n: n + 96 for n in range(0x3041, 0x3097)}
 
 @lru_cache(maxsize=1)
 def _english_dictionary():
-    import cmudict
+    try:
+        import cmudict
+    except ImportError as exc:
+        raise ImportError(
+            "Install scitex-audio[round-trip] for English readings"
+        ) from exc
 
     return cmudict.dict()
 
 
 def _english_units(text):
-    from num2words import num2words
+    try:
+        from num2words import num2words
+    except ImportError as exc:
+        raise ImportError(
+            "Install scitex-audio[round-trip] for English readings"
+        ) from exc
 
     text = text.casefold().replace("’", "'")
     text = _INT.sub(lambda m: num2words(int(m[0].replace(",", "")), lang="en"), text)
@@ -207,7 +217,12 @@ def check_narration(sentences, *, model, language="ja", audio=None, readings=Non
             "Each sentence in a shared recording needs start and end times"
         )
 
-    from faster_whisper import WhisperModel
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise ImportError(
+            "Install scitex-audio[round-trip] for narration transcription"
+        ) from exc
 
     from ._transcribe import transcribe_audio
 
