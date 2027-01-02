@@ -7,6 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.15] - 2027-01-02
+
+### Added
+
+- Export reviewed transcripts and timestamped minutes in TXT, Markdown, and Word.
+
+### Fixed
+
+- Refuse reviewed exports with missing, invalid, or unmatched corrections.
+- Enable waveform seeking when the browser discovers the recording duration.
+
 ## [0.4.14] - 2027-01-02
 
 ### Added

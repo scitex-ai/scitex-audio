@@ -57,6 +57,7 @@ except ImportError as exc:
     ) from exc
 
 from .._transcription._jobs import JobNotFound, TranscriptionJobs
+from ..recording_review import CorrectionUnavailable
 
 __all__ = ["PLUGIN", "OPERATIONS", "PROJECT_JOBS_DIR", "project_jobs", "configure_jobs"]
 
@@ -286,12 +287,12 @@ def get_transcription(call) -> dict:
             status["format"] = fmt
             if not status.get("formats"):
                 status["result"] = None
-            elif fmt == "md":
-                status["result"] = jobs.minutes(call.id, "md").decode("utf-8")
             else:
-                status["result"] = jobs.result(call.id, fmt)
+                status["result"] = jobs.export(call.id, fmt).decode("utf-8")
     except JobNotFound as error:
         raise ApiProblem(404, "api.not_found", "transcription not found") from error
+    except CorrectionUnavailable as error:
+        raise ApiProblem(409, "api.conflict", str(error)) from error
     return status
 
 
@@ -346,14 +347,15 @@ def export_transcription(call) -> dict:
     jobs = project_jobs(call.project)
     fmt = call.params["format"]
     try:
-        if fmt in ("md", "docx"):
-            data = jobs.minutes(call.id, fmt, title=call.params.get("title"))
-        else:
-            data = jobs.result(call.id, fmt).encode("utf-8")
+        data = jobs.export(call.id, fmt, title=call.params.get("title"))
     except JobNotFound as error:
         raise ApiProblem(404, "api.not_found", "transcription not found") from error
+    except CorrectionUnavailable as error:
+        raise ApiProblem(409, "api.conflict", str(error)) from error
     except FileNotFoundError as error:
-        raise ApiProblem(409, "api.conflict", "the transcription has not finished") from error
+        raise ApiProblem(
+            409, "api.conflict", "the transcription has not finished"
+        ) from error
     except ImportError as error:
         raise ApiProblem(503, "api.unavailable", str(error)) from error
     if fmt == "docx":
