@@ -144,3 +144,32 @@ Or install globally:
 .. code-block:: bash
 
    scitex-audio mcp install
+
+Check finished narration
+------------------------
+
+Install ``scitex-audio[round-trip]`` and use a local faster-whisper model.
+For Japanese, provide a local Open JTalk dictionary. The check runs offline.
+For a film, make a JSON manifest with subtitle times in seconds.
+
+.. code-block:: json
+
+   {
+     "language": "ja",
+     "audio": "film.mp4",
+     "sentences": [
+       {"start": 0.1, "end": 2.5, "text": "橋を見ました。", "reading": "ハシオミマシタ"}
+     ]
+   }
+
+.. code-block:: bash
+
+   scitex-audio check-narration manifest.json --model ./whisper-model --min-similarity 0.90
+
+Use ``"language": "en"`` for English. The command returns one JSON line per
+sentence with the transcription, both readings, a score from 0 to 1, and
+the changed spans. A sentence under the threshold makes the command exit 1.
+Omit the threshold to require an exact pronunciation match.
+
+In Python, use ``scitex_audio.check_narration`` for audio and
+``scitex_audio.compare_narration`` for text already aligned to a sentence.

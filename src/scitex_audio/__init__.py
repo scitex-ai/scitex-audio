@@ -124,7 +124,9 @@ if _TYPE_CHECKING:
         TranscriptionJobs,
         TranscriptQualityError,
         apply_speaker_names,
+        check_narration,
         check_speech,
+        compare_narration,
         compare_speech,
         cut_recording,
         delete_transcription,
@@ -156,7 +158,9 @@ _FROM_TRANSCRIPTION = frozenset(
         "TranscriptQualityError",
         "TranscriptionJobs",
         "apply_speaker_names",
+        "check_narration",
         "check_speech",
+        "compare_narration",
         "compare_speech",
         "cut_recording",
         "delete_transcription",
@@ -207,6 +211,8 @@ __all__ = [
     "announce_context",
     # Round trip: speech checked against its text
     "check_speech",
+    "check_narration",
+    "compare_narration",
     "compare_speech",
     # Japanese: readings settled before anything is spoken
     "check_japanese_readings",

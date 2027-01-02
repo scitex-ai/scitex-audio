@@ -22,6 +22,7 @@ from ._commands import (
     register_system_deps,
     register_transcription,
 )
+from ._commands._narration import register as register_narration
 
 
 @click.group(
@@ -109,6 +110,7 @@ register_playback(audio)
 register_stt(audio)
 register_diarize(audio)
 register_cut(audio)
+register_narration(audio)
 register_gui(audio)
 register_transcription(audio)
 register_env(audio)
@@ -134,9 +136,7 @@ deprecated_alias(
 )
 
 # §1f: one checking verb ecosystem-wide (`validate`).
-deprecated_alias(
-    audio, "check-backends", target=_validate_backends, remove_in="0.5.0"
-)
+deprecated_alias(audio, "check-backends", target=_validate_backends, remove_in="0.5.0")
 
 # §1a: install-shell-completion + print-shell-completion (canonical leaves).
 # Vendored drop-in module (``._completion``): stdlib + click only, so shell

@@ -41,6 +41,7 @@ from ._jobs_ops import AUDIO_SUFFIXES
 from ._merge import merge_diarization
 from ._minutes import apply_speaker_names, format_minutes, save_minutes, speaker_minutes
 from ._models import Diarization, Segment, SpeakerTurn, Transcript
+from ._narration import check_narration, compare_narration
 from ._quality import TranscriptQualityError, assess_quality
 from ._round_trip import check_speech, compare_speech
 from ._sherpa import SherpaOnnxEngine, ensure_diarization_models
@@ -70,7 +71,9 @@ __all__ = [
     "TranscriptionJobs",
     "JobNotFound",
     "transcribe_folder",
+    "check_narration",
     "check_speech",
+    "compare_narration",
     "compare_speech",
     "apply_speaker_names",
     "speaker_minutes",
@@ -107,9 +110,15 @@ def transcribe_and_diarize(
     fraction (0..1) of that stage completed.
     """
     topts = dict(transcribe_options or {})
-    if speakers and not (diarize_options or {}).get("engine") and find_spec("sherpa_onnx") is None:
+    if (
+        speakers
+        and not (diarize_options or {}).get("engine")
+        and find_spec("sherpa_onnx") is None
+    ):
         # Said before an hour of audio is decoded, not after.
-        raise ImportError("speaker recognition needs: pip install 'scitex-audio[diarize]'")
+        raise ImportError(
+            "speaker recognition needs: pip install 'scitex-audio[diarize]'"
+        )
     samples = load_audio(audio)
     # whisper-cli reads files itself; faster-whisper reuses the decoded array
     src = audio if topts.get("backend") == "whisper.cpp" else samples
@@ -180,10 +189,17 @@ def transcribe_folder(
                    if p.is_file() and p.suffix.lower() in AUDIO_SUFFIXES)  # fmt: skip
     report: dict[str, Any] = {"done": [], "skipped": [], "failed": {}}
     out.mkdir(parents=True, exist_ok=True)  # a folder, also when its name has a dot
-    named = {f: f.stem if not recursive else "__".join(f.relative_to(folder).with_suffix("").parts) for f in files}
+    named = {
+        f: f.stem
+        if not recursive
+        else "__".join(f.relative_to(folder).with_suffix("").parts)
+        for f in files
+    }
     shared = {stem for stem in named.values() if list(named.values()).count(stem) > 1}
     for f in files:
-        stem = named[f] if named[f] not in shared else named[f] + f.suffix  # x.m4a beside x.mp3
+        stem = (
+            named[f] if named[f] not in shared else named[f] + f.suffix
+        )  # x.m4a beside x.mp3
         if skip_existing and _finished(out / f"{stem}.json"):
             report["skipped"].append(f.name)
             continue
