@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.16] - 2027-01-02
+
+### Added
+
+- Store approved recording excerpts and summaries in private text files by subject.
+
 ## [0.4.15] - 2027-01-02
 
 ### Added
