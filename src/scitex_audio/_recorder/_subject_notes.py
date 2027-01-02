@@ -30,7 +30,12 @@ def append_approved_subject_note(
     Distinct passages can share a recording time. Repeating the same entry
     is safe, including after a partial write of several approved passages.
     """
-    from scitex_sdk.file_versions import update_below
+    try:
+        from scitex_sdk.file_versions import update_below
+    except ImportError as exc:
+        raise RuntimeError(
+            "Subject notes require the scitex-audio[server] extra."
+        ) from exc
 
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", subject_id):
         raise ValueError("Invalid subject ID.")
