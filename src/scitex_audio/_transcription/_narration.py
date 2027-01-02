@@ -47,7 +47,7 @@ def _english_units(text):
 def _japanese_units(text, reading, readings):
     if reading:
         kana = text.translate(_HIRAGANA_TO_KATAKANA)
-        if any(c.isalnum() and not ("ァ" <= c <= "ヺ") for c in kana):
+        if any(c.isalnum() and c != "ー" and not ("ァ" <= c <= "ヺ") for c in kana):
             raise ValueError("An intended Japanese reading must be in kana")
     elif text:
         import pyopenjtalk
@@ -173,7 +173,9 @@ def check_narration(sentences, *, model, language="ja", audio=None, readings=Non
 
     Each sentence is a mapping with `text`, optional `reading`, and either its
     own `audio` path or a shared `audio` argument. For a shared recording,
-    include `start` and `end` in seconds for each sentence.
+    include `start` and `end` in seconds for each spoken sentence. Blank text
+    with no intended reading marks a pause and is skipped. Result numbers
+    refer to the original input rows.
     """
     directory = Path(model).resolve()
     if not all((directory / f).is_file() for f in ("model.bin", "tokenizer.json")):
@@ -184,17 +186,26 @@ def check_narration(sentences, *, model, language="ja", audio=None, readings=Non
     if not sentences:
         raise ValueError("Supply at least one sentence")
     clips = []
-    for sentence in sentences:
+    for index, sentence in enumerate(sentences, 1):
         if not isinstance(sentence, dict):
             raise ValueError("Each sentence must be an object")
+        text = sentence.get("text")
+        if not isinstance(text, str):
+            raise ValueError("A sentence needs text")
+        if not text.strip() and sentence.get("reading") is None:
+            continue
         source = sentence.get("audio", audio)
         if source is None or not Path(source).is_file():
             raise ValueError("Each sentence needs an existing audio file")
-        if len(sentences) > 1 and "audio" not in sentence and "start" not in sentence:
-            raise ValueError(
-                "Each sentence in a shared recording needs start and end times"
-            )
-        clips.append((Path(source), sentence))
+        clips.append((index, Path(source), sentence))
+    if not clips:
+        return
+    if len(clips) > 1 and any(
+        "audio" not in sentence and "start" not in sentence for _, _, sentence in clips
+    ):
+        raise ValueError(
+            "Each sentence in a shared recording needs start and end times"
+        )
 
     from faster_whisper import WhisperModel
 
@@ -208,7 +219,7 @@ def check_narration(sentences, *, model, language="ja", audio=None, readings=Non
         local_files_only=True,
     )
     with TemporaryDirectory(prefix="scitex-narration-") as scratch:
-        for index, (source, sentence) in enumerate(clips, 1):
+        for index, source, sentence in clips:
             clip = _sentence_clip(source, sentence, Path(scratch) / f"{index}.wav")
             heard = transcribe_audio(
                 clip,

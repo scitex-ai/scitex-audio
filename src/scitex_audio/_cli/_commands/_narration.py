@@ -25,20 +25,26 @@ def register(group):
         show_default=True,
         help="Lowest passing score per sentence.",
     )
+    @click.option(
+        "--strict",
+        is_flag=True,
+        help="Require an exact reading match, regardless of the score threshold.",
+    )
     @click.pass_context
-    def check(ctx, manifest, model, language, min_similarity):
+    def check(ctx, manifest, model, language, min_similarity, strict):
         """Print one JSON result per sentence using a local Whisper model.
 
         MANIFEST is a JSON object with language ("ja" or "en") and a sentences
         list. Each sentence has text, an optional reading, and an audio path.
         For a shared recording, set top-level audio and give each sentence
-        start and end in seconds. Paths are relative to MANIFEST.
+        start and end in seconds for each spoken sentence. Blank text with no
+        intended reading marks a pause. Paths are relative to MANIFEST.
 
         Give Japanese readings in kana and English readings in phonetic
         spellings such as "red" for the past tense of "read". Japanese needs
         a local Open JTalk dictionary. The model is loaded from disk.
-        Exit 1 means a sentence fell below the threshold. Exit 2 means the
-        check could not run. The report includes differences above the threshold.
+        Exit 1 means a sentence failed the comparison. Exit 2 means the check
+        could not run. The report includes differences above the threshold.
         """
         from scitex_audio import check_narration
 
@@ -55,7 +61,7 @@ def register(group):
             for sentence in sentences:
                 if not isinstance(sentence, dict):
                     raise ValueError("Each sentence must be an object")
-                if "audio" in sentence:
+                if sentence.get("audio") is not None:
                     sentence["audio"] = manifest.parent / sentence["audio"]
             failed = False
             for result in check_narration(
@@ -65,10 +71,10 @@ def register(group):
                 language=language or document.get("language", "ja"),
                 readings=document.get("readings"),
             ):
-                passed = (
-                    bool(result["heard_reading"])
-                    and result["similarity"] >= min_similarity
+                matches = (
+                    result["ok"] if strict else result["similarity"] >= min_similarity
                 )
+                passed = bool(result["heard_reading"]) and matches
                 click.echo(json.dumps({**result, "passed": passed}, ensure_ascii=False))
                 failed |= not passed
         except (

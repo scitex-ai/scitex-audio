@@ -49,6 +49,19 @@ def test_japanese_wrong_reading_reports_heard_word(japanese_dictionary):
     )
 
 
+def test_japanese_accepts_long_vowel_mark_in_explicit_reading(japanese_dictionary):
+    # Arrange
+    reading = "アイオー"
+    # Act
+    result = compare_narration(reading, reading, reading=reading, language="ja")
+    # Assert
+    assert (result["ok"], result["expected_reading"], result["heard_reading"]) == (
+        True,
+        "アイオオ",
+        "アイオオ",
+    )
+
+
 def test_english_homophone_and_number_spelling_pass():
     # Arrange
     intended, heard = "I see 2 cats", "I sea two cats"
@@ -82,3 +95,21 @@ def test_cli_refuses_to_use_an_incomplete_local_model(tmp_path):
         2,
         "Narration check failed: The local model needs model.bin and tokenizer.json",
     )
+
+
+def test_cli_skips_blank_pause_without_audio(tmp_path):
+    # Arrange
+    for filename in ("model.bin", "tokenizer.json"):
+        (tmp_path / filename).touch()
+    manifest = tmp_path / "narration.json"
+    manifest.write_text(
+        '{"sentences": [{"text": " "}, {"text": ""}]}', encoding="utf-8"
+    )
+
+    # Act
+    result = CliRunner().invoke(
+        audio, ["check-narration", str(manifest), "--model", str(tmp_path), "--strict"]
+    )
+
+    # Assert
+    assert (result.exit_code, result.output) == (0, "")
