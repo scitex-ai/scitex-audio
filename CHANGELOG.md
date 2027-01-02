@@ -7,6 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.17]
+
+### Added
+
+- Check Japanese and English narration against a script offline with
+  `scitex-audio check-narration` or the Python API.
+- Report recognized text, normalized pronunciations, similarity, and
+  pronunciation differences for each sentence. Homophones and alternate
+  spellings with the same pronunciation match.
+- Skip blank pause rows, accept Japanese long-vowel marks in intended readings,
+  and use `--strict` to require an exact pronunciation match.
+
 ## [0.4.16] - 2027-01-02
 
 ### Added

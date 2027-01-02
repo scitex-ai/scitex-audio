@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-audio"
-version = "0.4.16"
+version = "0.4.17"
 description = "Text-to-speech with multiple backends, plus local transcription and speaker identification"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -76,7 +76,9 @@ stt = [
 ]
 # Round trip: transcribe the speech again and compare it with its text.
 round-trip = [
+    "cmudict>=1.0",
     "faster-whisper>=1.1",
+    "num2words>=0.5",
     "pyopenjtalk-plus>=0.4.1",
 ]
 # Offline speaker identification: pyannote segmentation-3.0 + ERes2Net
@@ -95,6 +97,8 @@ server = [
     "scitex-sdk[gui]>=0.5.40",
 ]
 dev = [
+    "cmudict>=1.0",
+    "num2words>=0.5",
     "elevenlabs",
     "fastmcp>=2.0",
     "faster-whisper>=1.1",
